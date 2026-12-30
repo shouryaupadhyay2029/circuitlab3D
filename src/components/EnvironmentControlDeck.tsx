@@ -1,8 +1,11 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import {
+  Activity,
   Droplets,
   Flame,
   Moon,
+  Pause,
+  Play,
   Sparkles,
   Sun,
   Thermometer,
@@ -11,19 +14,33 @@ import {
   X,
 } from 'lucide-react';
 import {
+  DATA_CHANNEL_MAP,
+  DATA_MANIPULATION_CHANNELS,
   ENVIRONMENT_PRESETS,
+  buildWaveformPreviewPoints,
   computeEnvironmentLux,
   formatLux,
+  type DataManipulationConfig,
+  type DataWaveformMode,
   type EnvironmentPreset,
   type LabEnvironmentState,
 } from '../sim/environment';
 import type { BreadboardPart } from '../sim/circuitSolver';
 
+const WAVEFORM_OPTIONS: Array<{ id: DataWaveformMode; label: string; hint: string }> = [
+  { id: 'static', label: 'STATIC', hint: 'Manual sliders (+ optional noise)' },
+  { id: 'day-night', label: 'DAY↔NIGHT', hint: 'Smooth automatic solar cycle + temp drift' },
+  { id: 'sine', label: 'SINE', hint: 'Smooth continuous oscillation on target channel' },
+  { id: 'burst', label: 'BURST', hint: 'Sudden real-world spike bursts with decay' },
+];
+
 interface EnvironmentControlDeckProps {
   env: LabEnvironmentState;
+  dataManip: DataManipulationConfig;
   parts: BreadboardPart[];
   clapActive: boolean;
   onUpdateEnv: (patch: Partial<Omit<LabEnvironmentState, 'activePresetId'>>) => void;
+  onUpdateDataManip: (patch: Partial<DataManipulationConfig>) => void;
   onApplyPreset: (preset: EnvironmentPreset) => void;
   onTriggerClap: () => void;
   onClose: () => void;
@@ -31,9 +48,11 @@ interface EnvironmentControlDeckProps {
 
 export const EnvironmentControlDeck = memo(function EnvironmentControlDeck({
   env,
+  dataManip,
   parts,
   clapActive,
   onUpdateEnv,
+  onUpdateDataManip,
   onApplyPreset,
   onTriggerClap,
   onClose,
@@ -46,8 +65,28 @@ export const EnvironmentControlDeck = memo(function EnvironmentControlDeck({
   const hasSound = parts.some((p) => p.kind === 'sound');
   const hasSoil = parts.some((p) => p.kind === 'soil');
 
+  const isModulating =
+    dataManip.running && (dataManip.mode !== 'static' || dataManip.noisePct > 0);
+  const activeChannel =
+    dataManip.mode === 'day-night'
+      ? DATA_CHANNEL_MAP.lightPct
+      : DATA_CHANNEL_MAP[dataManip.target];
+
+  const sparklinePath = useMemo(() => {
+    const pts = buildWaveformPreviewPoints(dataManip, 46);
+    const w = 136;
+    const h = 26;
+    return pts
+      .map((yNorm, idx) => {
+        const x = (idx / (pts.length - 1)) * w;
+        const y = h - yNorm * (h - 4) - 2;
+        return `${idx === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+  }, [dataManip]);
+
   return (
-    <div className="pointer-events-auto absolute left-3 top-[82px] z-20 w-[306px] max-w-[calc(100%-24px)] rounded-xl border border-white/14 bg-[#10161D]/92 p-3 text-[#E6EEF2] shadow-[0_18px_42px_rgba(0,0,0,0.52)] backdrop-blur-md">
+    <div className="pointer-events-auto absolute left-3 top-[82px] z-20 max-h-[calc(100vh-118px)] w-[312px] max-w-[calc(100%-24px)] overflow-y-auto rounded-xl border border-white/14 bg-[#10161D]/94 p-3 text-[#E6EEF2] shadow-[0_18px_42px_rgba(0,0,0,0.52)] backdrop-blur-md">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
         <div className="flex items-center gap-2">
@@ -112,6 +151,163 @@ export const EnvironmentControlDeck = memo(function EnvironmentControlDeck({
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* Phase 2: Dynamic DATA MANIPULATION Engine (Waveforms + Real-World Sensor Noise) */}
+      <div className="mt-2.5 rounded-lg border border-[#38BDF8]/25 bg-[#0C1722]/95 p-2.5">
+        <div className="mb-1.5 flex items-center justify-between font-mono-tech text-[9px] font-bold uppercase tracking-[0.13em]">
+          <span className="flex items-center gap-1.5 text-[#7CECF2]">
+            <Activity className="h-3 w-3 text-[#38BDF8]" />
+            DATA MANIPULATION
+            {isModulating && (
+              <span className="inline-flex items-center gap-1 rounded bg-[#22E57A]/20 px-1 py-0.5 text-[8px] text-[#4ADE80]">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#22E57A]" />
+                LIVE
+              </span>
+            )}
+          </span>
+          {(dataManip.mode !== 'static' || dataManip.noisePct > 0) && (
+            <button
+              type="button"
+              onClick={() => onUpdateDataManip({ running: !dataManip.running })}
+              className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[8.5px] font-bold transition ${
+                dataManip.running
+                  ? 'bg-[#22E57A]/20 text-[#4ADE80] hover:bg-[#22E57A]/30'
+                  : 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30'
+              }`}
+            >
+              {dataManip.running ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
+              {dataManip.running ? 'PAUSE' : 'RESUME'}
+            </button>
+          )}
+        </div>
+
+        {/* 4 Waveform Modes */}
+        <div className="grid grid-cols-4 gap-1">
+          {WAVEFORM_OPTIONS.map((opt) => {
+            const active = dataManip.mode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                title={opt.hint}
+                onClick={() =>
+                  onUpdateDataManip({
+                    mode: opt.id,
+                    running: true,
+                    ...(opt.id === 'day-night' ? { target: 'lightPct' } : {}),
+                  })
+                }
+                className={`rounded-md border px-1 py-1 font-mono-tech text-[8.5px] font-bold tracking-wider transition ${
+                  active
+                    ? 'border-[#38BDF8]/80 bg-[#0E3148] text-white'
+                    : 'border-white/10 bg-[#151E28] text-[#94A8BA] hover:border-white/25 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Target Channel Picker (for Sine, Burst, or Static+Noise) */}
+        {dataManip.mode !== 'day-night' && (
+          <div className="mt-2 flex items-center gap-1">
+            <span className="shrink-0 font-mono-tech text-[8px] font-bold uppercase tracking-wider text-[#6E859A]">
+              TARGET:
+            </span>
+            <div className="grid flex-1 grid-cols-5 gap-1">
+              {DATA_MANIPULATION_CHANNELS.map((ch) => {
+                const selected = dataManip.target === ch.key;
+                return (
+                  <button
+                    key={ch.key}
+                    type="button"
+                    onClick={() => onUpdateDataManip({ target: ch.key })}
+                    className={`rounded px-1 py-0.5 font-mono-tech text-[8px] font-bold transition ${
+                      selected
+                        ? 'bg-white/18 text-white ring-1 ring-white/40'
+                        : 'bg-white/5 text-[#889BAC] hover:bg-white/10 hover:text-white'
+                    }`}
+                    style={selected ? { color: ch.accent } : undefined}
+                  >
+                    {ch.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Mini Live Signal Preview + Speed & Sensor Noise Controls */}
+        <div className="mt-2 flex items-center gap-2 rounded-md border border-white/8 bg-[#081018] px-2 py-1.5">
+          <svg
+            viewBox="0 0 136 26"
+            className="h-[26px] w-[112px] shrink-0 overflow-visible"
+            aria-hidden="true"
+          >
+            <line x1="0" y1="13" x2="136" y2="13" stroke="rgba(148,163,184,0.18)" strokeDasharray="2 2" />
+            <path
+              d={sparklinePath}
+              fill="none"
+              stroke={activeChannel.accent}
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <div className="min-w-0 flex-1 font-mono-tech text-[8.5px] leading-tight text-[#9BB0C2]">
+            <div className="truncate font-bold text-white">
+              {dataManip.mode === 'day-night'
+                ? 'SOLAR LIGHT + TEMP'
+                : `${activeChannel.label.toUpperCase()} · ${dataManip.mode.toUpperCase()}`}
+            </div>
+            <div className="text-[#7CECF2]">
+              {dataManip.mode !== 'static' ? `${dataManip.speedHz.toFixed(2)} Hz` : 'STATIC'} ·{' '}
+              {dataManip.noisePct > 0 ? `±${dataManip.noisePct}% NOISE` : 'CLEAN'}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <div>
+            <div className="mb-0.5 flex justify-between font-mono-tech text-[8.5px]">
+              <span className="text-[#889BAC]">SPEED</span>
+              <span className="font-bold text-white">{dataManip.speedHz.toFixed(2)} Hz</span>
+            </div>
+            <input
+              type="range"
+              min={0.08}
+              max={0.5}
+              step={0.02}
+              value={dataManip.speedHz}
+              disabled={dataManip.mode === 'static'}
+              onChange={(e) => onUpdateDataManip({ speedHz: Number(e.target.value) })}
+              className="h-1.5 w-full cursor-pointer accent-[#38BDF8] disabled:cursor-not-allowed disabled:opacity-35"
+            />
+          </div>
+          <div>
+            <div className="mb-0.5 flex justify-between font-mono-tech text-[8.5px]">
+              <span className="text-[#889BAC]">NOISE (±%)</span>
+              <span
+                className={`font-bold ${dataManip.noisePct > 0 ? 'text-[#FACC15]' : 'text-white'}`}
+              >
+                ±{dataManip.noisePct}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={25}
+              step={1}
+              value={dataManip.noisePct}
+              onChange={(e) =>
+                onUpdateDataManip({ noisePct: Number(e.target.value), running: true })
+              }
+              className="h-1.5 w-full cursor-pointer accent-[#FACC15]"
+            />
+          </div>
         </div>
       </div>
 

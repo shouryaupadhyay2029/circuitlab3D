@@ -71,7 +71,10 @@ import { EnvironmentControlDeck } from '../components/EnvironmentControlDeck';
 import { ProjectSaveLoadModal } from '../components/ProjectSaveLoadModal';
 import type { DraggablePartKind } from '../components/WorkbenchPartsPalette';
 import {
+  DEFAULT_DATA_MANIPULATION,
   DEFAULT_LAB_ENVIRONMENT,
+  evaluateDynamicEnvironment,
+  type DataManipulationConfig,
   type EnvironmentPreset,
   type LabEnvironmentState,
 } from '../sim/environment';
@@ -377,6 +380,7 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
   const [cameraTrigger, setCameraTrigger] = useState(0);
   const [consoleOpen, setConsoleOpen] = useState(true);
   const [envState, setEnvState] = useState<LabEnvironmentState>(DEFAULT_LAB_ENVIRONMENT);
+  const [dataManip, setDataManip] = useState<DataManipulationConfig>(DEFAULT_DATA_MANIPULATION);
   const [envOpen, setEnvOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [projectName, setProjectName] = useState<string>('My CircuitLab Project');
@@ -393,6 +397,12 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
   const preClapDbRef = useRef<number>(DEFAULT_LAB_ENVIRONMENT.soundDb);
   const envStateRef = useRef<LabEnvironmentState>(DEFAULT_LAB_ENVIRONMENT);
   envStateRef.current = envState;
+  const baseEnvRef = useRef<LabEnvironmentState>(DEFAULT_LAB_ENVIRONMENT);
+  const dataManipRef = useRef<DataManipulationConfig>(DEFAULT_DATA_MANIPULATION);
+  dataManipRef.current = dataManip;
+  const manipStartMsRef = useRef<number>(Date.now());
+  const isDataManipLive =
+    dataManip.running && (dataManip.mode !== 'static' || dataManip.noisePct > 0);
 
   const syncSensorsToEnvironment = useCallback((nextEnv: LabEnvironmentState) => {
     setParts((prev) => {
@@ -438,11 +448,14 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
 
   const handleUpdateEnv = useCallback(
     (patch: Partial<Omit<LabEnvironmentState, 'activePresetId'>>) => {
-      setEnvState((prev) => {
-        const next: LabEnvironmentState = { ...prev, ...patch, activePresetId: null };
-        syncSensorsToEnvironment(next);
-        return next;
-      });
+      const nextBase: LabEnvironmentState = { ...baseEnvRef.current, ...patch, activePresetId: null };
+      baseEnvRef.current = nextBase;
+      // If user manually drags a slider while an automated waveform is running on that channel, pause waveform to static
+      if (dataManipRef.current.mode !== 'static') {
+        setDataManip((prev) => ({ ...prev, mode: 'static' }));
+      }
+      setEnvState(nextBase);
+      syncSensorsToEnvironment(nextBase);
     },
     [syncSensorsToEnvironment],
   );
@@ -451,11 +464,50 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
     (preset: EnvironmentPreset) => {
       soundFx.playSwitchClick();
       const next: LabEnvironmentState = { ...preset.values, activePresetId: preset.id };
+      baseEnvRef.current = next;
+      if (dataManipRef.current.mode !== 'static') {
+        setDataManip((prev) => ({ ...prev, mode: 'static' }));
+      }
       setEnvState(next);
       syncSensorsToEnvironment(next);
     },
     [syncSensorsToEnvironment],
   );
+
+  const handleUpdateDataManip = useCallback(
+    (patch: Partial<DataManipulationConfig>) => {
+      soundFx.playSwitchClick();
+      setDataManip((prev) => {
+        const next: DataManipulationConfig = { ...prev, ...patch };
+        if (patch.mode && patch.mode !== prev.mode) {
+          manipStartMsRef.current = Date.now();
+        }
+        // Returning to clean static mode restores the user's exact baseline environment immediately
+        if (next.mode === 'static' && next.noisePct === 0) {
+          const clean = baseEnvRef.current;
+          setEnvState(clean);
+          syncSensorsToEnvironment(clean);
+        }
+        return next;
+      });
+    },
+    [syncSensorsToEnvironment],
+  );
+
+  // Zero-load 10 Hz live waveform & sensor noise loop (0 timers when STATIC + 0% noise!)
+  useEffect(() => {
+    if (!isDataManipLive) return;
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const elapsedSec = (Date.now() - manipStartMsRef.current) / 1000;
+      const next = evaluateDynamicEnvironment(baseEnvRef.current, dataManipRef.current, elapsedSec);
+      setEnvState(next);
+      syncSensorsToEnvironment(next);
+    };
+    tick();
+    const id = window.setInterval(tick, 100);
+    return () => window.clearInterval(id);
+  }, [isDataManipLive, syncSensorsToEnvironment]);
 
   const handleTriggerClap = useCallback(() => {
     soundFx.playClapImpulse();
@@ -888,6 +940,8 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
       setParts(project.parts);
       setWires(project.wires);
       setCode(project.code);
+      baseEnvRef.current = project.envState;
+      setDataManip(DEFAULT_DATA_MANIPULATION);
       setEnvState(project.envState);
       setProjectName(project.name);
       setCurrentProjectId(project.id);
@@ -895,7 +949,7 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
       setSelectedPinId(null);
       setSelectedPartId(null);
       setPendingWireId(null);
-      setWireMode(false);
+      setWireMode(true);
       setPlaceMode('none');
       setSerialLog('');
 
@@ -2266,7 +2320,7 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
               soundFx.playSwitchClick();
               setEnvOpen((v) => !v);
             }}
-            title="Toggle 3D Room Environment Controller (Light, Climate, Gas, Sound)"
+            title="Toggle 3D Room Environment & Data Manipulation Controller"
             className={`${
               envOpen ? 'hw-key-accent' : 'hw-key text-[#14171A]'
             } flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 font-mono-tech text-[11px] font-bold tracking-wider`}
@@ -2277,6 +2331,9 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
               <Sun className="h-3.5 w-3.5 text-[#D97706]" />
             )}
             <span>ENV</span>
+            {isDataManipLive && (
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#22E57A]" title="Live Waveform / Noise Active" />
+            )}
             <span className="hidden text-[10px] opacity-75 md:inline">
               {Math.round(envState.lightPct)}%
             </span>
@@ -2377,13 +2434,15 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
             }}
           />
 
-          {/* Live 3D Room Environment Control Deck (toggled from top-bar ENV button!) */}
+          {/* Live 3D Room Environment & Data Manipulation Control Deck (toggled from top-bar ENV button!) */}
           {envOpen && (
             <EnvironmentControlDeck
               env={envState}
+              dataManip={dataManip}
               parts={parts}
               clapActive={clapActive}
               onUpdateEnv={handleUpdateEnv}
+              onUpdateDataManip={handleUpdateDataManip}
               onApplyPreset={handleApplyEnvPreset}
               onTriggerClap={handleTriggerClap}
               onClose={() => setEnvOpen(false)}

@@ -11,6 +11,10 @@ import { PythonBoardRunner, compilePythonSketch } from '../src/sim/pythonRunner'
 import { STM32_BOARD_LIST } from '../src/components-sdk/boards/stm32Family';
 import { Stm32Runner, compileStm32Sketch } from '../src/sim/stm32Runner';
 import {
+  DEFAULT_LAB_ENVIRONMENT,
+  evaluateDynamicEnvironment,
+} from '../src/sim/environment';
+import {
   ALL_BOARD_LIST,
   ARDUINO_BOARD_LIST,
   getBoardPins,
@@ -894,6 +898,44 @@ if (irClearDo < 4.5 || irClearAo < 3.5 || irObsDo > 0.2 || irObsAo > 1.2 || Math
 }
 console.log(
   `[NEW SENSORS] TCRT5000 IR(Clear DO=${irClearDo.toFixed(1)}V/AO=${irClearAo.toFixed(2)}V, Obs DO=${irObsDo.toFixed(1)}V/AO=${irObsAo.toFixed(2)}V) | BMP280(I2C SCL=${bmpScl.toFixed(1)}V)`,
+);
+
+// Phase 2 Dynamic Data Manipulation Engine check (Day<->Night, Sine, Burst, Sensor Noise)
+const dnNoon = evaluateDynamicEnvironment(
+  DEFAULT_LAB_ENVIRONMENT,
+  { mode: 'day-night', target: 'lightPct', speedHz: 0.25, noisePct: 0, running: true },
+  0,
+  0.5,
+  0.5,
+);
+const dnMid = evaluateDynamicEnvironment(
+  DEFAULT_LAB_ENVIRONMENT,
+  { mode: 'day-night', target: 'lightPct', speedHz: 0.25, noisePct: 0, running: true },
+  2.0,
+  0.5,
+  0.5,
+);
+const sineGasPeak = evaluateDynamicEnvironment(
+  DEFAULT_LAB_ENVIRONMENT,
+  { mode: 'sine', target: 'gasPpm', speedHz: 0.25, noisePct: 0, running: true },
+  1.0,
+  0.5,
+  0.5,
+);
+const noisyStatic = evaluateDynamicEnvironment(
+  DEFAULT_LAB_ENVIRONMENT,
+  { mode: 'static', target: 'lightPct', speedHz: 0.16, noisePct: 20, running: true },
+  0.5,
+  0.95,
+  0.05,
+);
+if (dnNoon.lightPct < 90 || dnMid.lightPct > 10 || sineGasPeak.gasPpm < 900 || noisyStatic.lightPct <= DEFAULT_LAB_ENVIRONMENT.lightPct + 10) {
+  throw new Error(
+    `Data Manipulation Engine check failed: noon=${dnNoon.lightPct}%, mid=${dnMid.lightPct}%, sineGas=${sineGasPeak.gasPpm}ppm, noisy=${noisyStatic.lightPct}%`,
+  );
+}
+console.log(
+  `[DATA MANIPULATION] Day↔Night(Noon=${dnNoon.lightPct}%/${dnNoon.temperatureC}°C, Mid=${dnMid.lightPct}%/${dnMid.temperatureC}°C) | SineGasPeak=${sineGasPeak.gasPpm}ppm | Static+20%Noise=${noisyStatic.lightPct}%`,
 );
 
 console.log('\nALL PHYSICS, COMPILER, LABS, ESP32, RASPBERRY PI, STM32, SENSORS, ACTUATORS & ENCYCLOPEDIA INTEGRITY TESTS PASSED!');
