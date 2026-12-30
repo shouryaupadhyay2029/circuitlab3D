@@ -10,7 +10,7 @@ interface HomePageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
-/** Exact 66-shadow 3D extrusion stack from Section 5 (i = 1..22, 3 hard shadows each) */
+/** Exact 66-shadow 3D extrusion stack (i = 1..22, 3 hard shadows each) */
 function buildTitleExtrusionShadow(): string {
   const shadows: string[] = [];
   for (let i = 1; i <= 22; i++) {
@@ -23,58 +23,6 @@ function buildTitleExtrusionShadow(): string {
   return shadows.join(', ');
 }
 
-function expoCurve(t: number, tau: number, D: number): number {
-  return (1 - Math.exp(-t / tau)) / (1 - Math.exp(-D / tau));
-}
-
-function buildExpoKeyframes(
-  startX: number,
-  startY: number,
-  startScale: number,
-  tau: number,
-  D: number,
-): Keyframe[] {
-  const frames: Keyframe[] = [];
-  const steps = 48;
-  for (let k = 0; k <= steps; k++) {
-    const p = expoCurve((k / steps) * D, tau, D);
-    const x = startX * (1 - p);
-    const y = startY * (1 - p);
-    const sc = startScale + (1 - startScale) * p;
-    frames.push({
-      transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${sc.toFixed(4)})`,
-    });
-  }
-  return frames;
-}
-
-function buildJellyArcKeyframes(): Keyframe[] {
-  const frames: Keyframe[] = [];
-  const steps = 48;
-  const D = 2.8;
-  for (let k = 0; k <= steps; k++) {
-    const t = (k / steps) * D;
-    const jx = expoCurve(t, 0.38, D);
-    const jy = expoCurve(t, 0.6, D);
-    const x = -619 * (1 - jx);
-    const y = 151 * (1 - jy);
-    const sc = 0.5 + 0.5 * jy;
-    frames.push({
-      transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${sc.toFixed(4)})`,
-    });
-  }
-  return frames;
-}
-
-const ART_SRCS = [
-  '/art/probes.png',
-  '/art/coil.png?v=2',
-  '/art/breadpod.png?v=2',
-  '/art/sensorbot.png?v=2',
-  '/art/ledjelly.png',
-  '/art/uno.png',
-];
-
 export function HomePage({ onNavigate }: HomePageProps) {
   const heroRef = useRef<HTMLElement | null>(null);
   const inkRef = useRef<AbyssalInkHandle | null>(null);
@@ -83,12 +31,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
   const l1Ref = useRef<HTMLSpanElement | null>(null);
   const tagRef = useRef<HTMLParagraphElement | null>(null);
   const authorRef = useRef<HTMLParagraphElement | null>(null);
-
-  const unoRef = useRef<HTMLDivElement | null>(null);
-  const breadpodRef = useRef<HTMLDivElement | null>(null);
-  const coilRef = useRef<HTMLDivElement | null>(null);
-  const sensorbotRef = useRef<HTMLDivElement | null>(null);
-  const ledjellyRef = useRef<HTMLDivElement | null>(null);
 
   const [introStarted, setIntroStarted] = useState(false);
   const [webglHidden, setWebglHidden] = useState(false);
@@ -125,15 +67,12 @@ export function HomePage({ onNavigate }: HomePageProps) {
       hero.style.setProperty('--n', String(n));
       hero.style.setProperty('--st', String(sT));
 
-      // Measure flowing author bottom for portrait scene scaling matching reference phone layout
       const authorBottom = authorRef.current
         ? authorRef.current.getBoundingClientRect().bottom
         : vh * 0.44;
       const availH = Math.max(vh * 0.42, vh - authorBottom - 6);
-      s = Math.min(availH / 905, (vw * 1.50) / 1440);
+      s = Math.min(availH / 905, (vw * 1.5) / 1440);
       oy = vh - 968 * s;
-      // Horizontally centred on frame x = 888 so Breadboard peeks left, Probes anchor center,
-      // Bulb floats mid-upper, Arduino Uno sits mid-right, and Sensor-Bot + Navy Blob fill bottom-right!
       const desiredOx = vw / 2 - 888 * s;
       ox = Math.min(0, Math.max(vw - 1440 * s, desiredOx));
     }
@@ -146,7 +85,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
     hero.style.setProperty('--st', String(sT));
     hero.style.setProperty('--ring', `${ring}px`);
 
-    // Measure actual on-screen title & tagline boxes for pixel-exact hidden reveal layer!
     const tBox = titleRef.current?.getBoundingClientRect();
     const l1Box = l1Ref.current?.getBoundingClientRect();
     const tagBox = tagRef.current?.getBoundingClientRect();
@@ -181,7 +119,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
     inkRef.current?.updateLayout(metrics);
   }, []);
 
-  // Load fonts + 6 engraved PNGs, then run exact Web Animations exponential intro
+  // Wait for webfonts, then start clean title & corner-blob reveal
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     inkRef.current?.setReducedMotion(reduced);
@@ -192,44 +130,18 @@ export function HomePage({ onNavigate }: HomePageProps) {
     let cancelled = false;
     const failsafe = window.setTimeout(() => {
       if (!cancelled) setIntroStarted(true);
-    }, 3000);
-
-    const decodeImages = Promise.all(
-      ART_SRCS.map(
-        (src) =>
-          new Promise<void>((resolve) => {
-            const img = new Image();
-            img.onload = () => resolve();
-            img.onerror = () => resolve();
-            img.src = src;
-          }),
-      ),
-    );
+    }, 1500);
 
     const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
 
-    Promise.all([fontsReady, decodeImages]).then(() => {
+    fontsReady.then(() => {
       if (cancelled) return;
       window.clearTimeout(failsafe);
       computeLayout();
       setIntroStarted(true);
 
       if (reduced) return;
-
       inkRef.current?.startIntro();
-
-      const opts = (durationSec: number): KeyframeAnimationOptions => ({
-        duration: durationSec * 1000,
-        delay: 150,
-        easing: 'linear',
-        fill: 'backwards',
-      });
-
-      unoRef.current?.animate(buildExpoKeyframes(33, -173, 1.2, 1.27, 3.65), opts(3.65));
-      breadpodRef.current?.animate(buildExpoKeyframes(29, -105, 1.1, 1.15, 3.3), opts(3.3));
-      coilRef.current?.animate(buildExpoKeyframes(27, -86, 1.06, 1.3, 3.6), opts(3.6));
-      sensorbotRef.current?.animate(buildExpoKeyframes(0, -19, 1.0, 0.4, 1.3), opts(1.3));
-      ledjellyRef.current?.animate(buildJellyArcKeyframes(), opts(2.8));
     });
 
     return () => {
@@ -246,7 +158,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
       ringRef.current.classList.add('visible');
     }
 
-    // Paint on every mouse/trackpad/stylus hover move; touch paints while finger is pressed
     if (e.pointerType !== 'touch' || pointerDownRef.current) {
       inkRef.current?.addPointerSample(e.clientX, e.clientY, false);
     }
@@ -308,7 +219,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
         </p>
 
         <p ref={authorRef} className="abyssal-author">
-          ATmega328P · 16 MHz · WebGL2
+          16 Boards · 17 Sensors &amp; Actuators · Real Circuit Physics
         </p>
       </div>
 
@@ -317,27 +228,43 @@ export function HomePage({ onNavigate }: HomePageProps) {
         <AbyssalInkCanvas ref={inkRef} onWebGLUnavailable={() => setWebglHidden(true)} />
       )}
 
-      {/* LAYER 3: 6 Vintage Engraved Hardware Cut-outs (always ABOVE ink so ink flows behind them!) */}
-      <div className="abyssal-frame-layer abyssal-scene" aria-hidden="true">
-        <div className="abyssal-obj o-probes">
-          <img src="/art/probes.png" alt="" draggable={false} />
+      {/* LAYER 3: Clean Editorial Spec Index & Direct Launch Links (pure text, ink-reactive difference blend) */}
+      <section className="abyssal-editorial-index" aria-label="Workbench Highlights">
+        <div className="index-list">
+          <button type="button" className="index-row" onClick={() => onNavigate('perform')}>
+            <span className="index-num">01</span>
+            <span className="index-body">
+              <span className="index-head">3D WORKBENCH</span>
+              <span className="index-sub">Wire, flash code &amp; test live hardware</span>
+            </span>
+          </button>
+
+          <button type="button" className="index-row" onClick={() => onNavigate('components')}>
+            <span className="index-num">02</span>
+            <span className="index-body">
+              <span className="index-head">PINOUT ATLAS</span>
+              <span className="index-sub">Arduino · ESP32 · Raspberry Pi · STM32</span>
+            </span>
+          </button>
+
+          <button type="button" className="index-row" onClick={() => onNavigate('learn')}>
+            <span className="index-num">03</span>
+            <span className="index-body">
+              <span className="index-head">GUIDED LABS</span>
+              <span className="index-sub">Step-by-step breadboard builds</span>
+            </span>
+          </button>
         </div>
-        <div ref={coilRef} className="abyssal-obj o-coil">
-          <img src="/art/coil.png?v=2" alt="" draggable={false} />
-        </div>
-        <div ref={breadpodRef} className="abyssal-obj o-breadpod">
-          <img src="/art/breadpod.png?v=2" alt="" draggable={false} />
-        </div>
-        <div ref={sensorbotRef} className="abyssal-obj o-sensorbot">
-          <img src="/art/sensorbot.png?v=2" alt="" draggable={false} />
-        </div>
-        <div ref={ledjellyRef} className="abyssal-obj o-ledjelly">
-          <img src="/art/ledjelly.png" alt="" draggable={false} />
-        </div>
-        <div ref={unoRef} className="abyssal-obj o-uno">
-          <img src="/art/uno.png" alt="" draggable={false} />
-        </div>
-      </div>
+
+        <button
+          type="button"
+          className="index-launch"
+          onClick={() => onNavigate('perform')}
+        >
+          <span>OPEN 3D WORKBENCH</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </section>
 
       {/* LAYER 4: Viewport-pinned Navigation (mix-blend-mode: difference) */}
       <nav className="abyssal-nav" aria-label="Primary Navigation">
