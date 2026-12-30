@@ -508,7 +508,7 @@ const PicoCastellatedPads3D = memo(function PicoCastellatedPads3D({
   );
 });
 
-/** Ref-driven 60fps SMD LED on Raspberry Pi */
+/** Ref-driven 60fps Crisp SMD LED on Raspberry Pi */
 function PiSmdLed({
   x,
   z,
@@ -527,42 +527,49 @@ function PiSmdLed({
   scale?: number;
 }) {
   const lensRef = useRef<THREE.MeshStandardMaterial>(null);
+  const dieCoreRef = useRef<THREE.Mesh>(null);
   const spriteRef = useRef<THREE.Sprite>(null);
   const litColor = useMemo(() => new THREE.Color(colorHex), [colorHex]);
-  const offColor = useMemo(() => new THREE.Color('#2B3530'), []);
+  const offColor = useMemo(() => new THREE.Color(colorHex).multiplyScalar(0.18), [colorHex]);
 
   useFrame(() => {
     const val = Math.max(0, Math.min(1, liveLedsRef.current[ledKey]));
+    const isOn = val > 0.04;
     if (lensRef.current) {
-      lensRef.current.color.copy(val > 0.04 ? litColor : offColor);
-      lensRef.current.emissiveIntensity = val * 5.0;
+      lensRef.current.color.copy(isOn ? litColor : offColor);
+      lensRef.current.emissiveIntensity = val * 1.9;
     }
+    if (dieCoreRef.current) dieCoreRef.current.visible = isOn;
     if (spriteRef.current) {
       spriteRef.current.visible = val > 0.03;
-      const s = (0.3 + val * 0.4) * scale;
+      const s = (0.2 + val * 0.16) * scale;
       spriteRef.current.scale.set(s, s, 1);
-      (spriteRef.current.material as THREE.SpriteMaterial).opacity = Math.min(0.88, val * 0.78);
+      (spriteRef.current.material as THREE.SpriteMaterial).opacity = Math.min(0.68, val * 0.62);
     }
   });
 
   return (
     <group position={[x, 0.04, z]}>
       <mesh position={[0, -0.01, 0]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.17 * scale, 0.035 * scale, 0.11 * scale]} />
-        <meshStandardMaterial color="#E2E8F0" roughness={0.38} />
+        <boxGeometry args={[0.17 * scale, 0.034 * scale, 0.11 * scale]} />
+        <meshStandardMaterial color="#E5E9F0" roughness={0.35} />
       </mesh>
-      <mesh raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.11 * scale, 0.075 * scale, 0.095 * scale]} />
+      <mesh position={[0, 0.018 * scale, 0]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.11 * scale, 0.046 * scale, 0.09 * scale]} />
         <meshStandardMaterial
           ref={lensRef}
-          color={colorHex}
+          color={offColor}
           emissive={colorHex}
           emissiveIntensity={0}
-          roughness={0.2}
+          roughness={0.14}
           toneMapped={false}
         />
       </mesh>
-      <sprite ref={spriteRef} position={[0, 0.11 * scale, 0]} visible={false} raycast={NO_RAYCAST}>
+      <mesh ref={dieCoreRef} position={[0, 0.044 * scale, 0]} visible={false} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.044 * scale, 0.008 * scale, 0.034 * scale]} />
+        <meshBasicMaterial color="#FFFFFF" toneMapped={false} />
+      </mesh>
+      <sprite ref={spriteRef} position={[0, 0.062 * scale, 0]} visible={false} raycast={NO_RAYCAST}>
         <spriteMaterial
           map={glowTex}
           color={colorHex}

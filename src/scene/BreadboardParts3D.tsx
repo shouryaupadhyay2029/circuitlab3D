@@ -52,9 +52,9 @@ import {
   SevenSeg3D,
 } from './BreadboardActuators3D';
 import { Bmp2803D, IrObstacle3D } from './BreadboardSensorsExtra3D';
+import { getSharedLedGlowTexture } from './pcbMicroParts';
 
 const NO_RAYCAST = () => null;
-let cachedSoftHaloTex: THREE.CanvasTexture | null = null;
 let cachedSoilTipGeo: THREE.ExtrudeGeometry | null = null;
 
 /** Module-cached flush tapered spear-point tip geometry matching SoilMoisture3D's 0.84 x 0.088 PCB blade */
@@ -92,27 +92,20 @@ function getResistorBands(ohms: number): [string, string, string, string] {
 }
 
 function createSoftHaloTexture(): THREE.CanvasTexture {
-  if (cachedSoftHaloTex) return cachedSoftHaloTex;
-  const size = 96;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  const grad = ctx.createRadialGradient(size / 2, size / 2, 1, size / 2, size / 2, size / 2);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.28, 'rgba(255,255,255,0.68)');
-  grad.addColorStop(0.65, 'rgba(255,255,255,0.16)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.needsUpdate = true;
-  cachedSoftHaloTex = tex;
-  return tex;
+  return getSharedLedGlowTexture();
 }
+
+const LED_OFF_TINT: Record<string, string> = {
+  red: '#6E1414',
+  green: '#0E4F2C',
+  amber: '#6E3C08',
+  blue: '#0B3E5E',
+  white: '#94A3B8',
+};
 
 /**
  * 3D 5mm Through-Hole LED driven at 60fps directly by mutable liveExternalLedsRef (zero React re-renders!)
+ * Deep tinted epoxy when OFF -> vivid saturated glass + white-hot inner semiconductor die + crisp tight corona when ON.
  */
 function Led5mm3D({
   part,
@@ -129,26 +122,53 @@ function Led5mm3D({
 }) {
   const anode = BREADBOARD_HOLE_MAP.get(part.anodeHoleId);
   const cathode = BREADBOARD_HOLE_MAP.get(part.cathodeHoleId);
-  const lensMatRef = useRef<THREE.MeshStandardMaterial>(null);
-  const domeMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const rimMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
+  const lensMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
+  const domeMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
+  const dieCoreRef = useRef<THREE.Mesh>(null);
   const haloRef = useRef<THREE.Sprite>(null);
   const warnRingRef = useRef<THREE.Mesh>(null);
 
   const spec = LED_COLOR_SPECS[part.color];
+  const offColor = useMemo(() => new THREE.Color(LED_OFF_TINT[part.color] ?? '#1E293B'), [part.color]);
+  const litColor = useMemo(() => new THREE.Color(spec.hex), [spec.hex]);
+  const workColor = useMemo(() => new THREE.Color(), []);
 
   useFrame((state) => {
     const st = liveExternalLedsRef.current[part.id];
-    const b = st ? st.brightness : 0;
+    const b = st ? Math.max(0, Math.min(1, st.brightness)) : 0;
     const over = st ? st.overcurrent : false;
+    const isOn = b > 0.03 || over;
 
-    const em = over ? 4.5 + Math.sin(state.clock.elapsedTime * 28) * 2.0 : b * 3.6;
-    if (lensMatRef.current) lensMatRef.current.emissiveIntensity = em;
-    if (domeMatRef.current) domeMatRef.current.emissiveIntensity = em;
+    workColor.copy(offColor).lerp(litColor, isOn ? Math.min(1, 0.45 + b * 0.55) : 0);
+    const em = over ? 2.8 + Math.sin(state.clock.elapsedTime * 28) * 1.1 : b * 2.2;
+
+    if (rimMatRef.current) {
+      rimMatRef.current.color.copy(workColor);
+      rimMatRef.current.emissiveIntensity = em * 0.55;
+    }
+    if (lensMatRef.current) {
+      lensMatRef.current.color.copy(workColor);
+      lensMatRef.current.emissiveIntensity = em;
+    }
+    if (domeMatRef.current) {
+      domeMatRef.current.color.copy(workColor);
+      domeMatRef.current.emissiveIntensity = em * 1.1;
+    }
+    if (dieCoreRef.current) {
+      dieCoreRef.current.visible = isOn;
+      const ds = 0.8 + b * 0.45;
+      dieCoreRef.current.scale.set(ds, ds, ds);
+    }
     if (haloRef.current) {
-      haloRef.current.visible = b > 0.03 || over;
-      const sc = 0.72 + b * 0.95 + (over ? 0.35 : 0);
+      haloRef.current.visible = isOn;
+      // Tight, razor-sharp pinpoint corona (no muddy cloud smudging the breadboard!)
+      const sc = 0.44 + b * 0.32 + (over ? 0.22 : 0);
       haloRef.current.scale.set(sc, sc, 1);
-      (haloRef.current.material as THREE.SpriteMaterial).opacity = Math.min(0.92, b * 0.72 + (over ? 0.3 : 0));
+      (haloRef.current.material as THREE.SpriteMaterial).opacity = Math.min(
+        0.78,
+        b * 0.62 + (over ? 0.25 : 0),
+      );
     }
     if (warnRingRef.current) {
       warnRingRef.current.visible = over;
@@ -190,15 +210,24 @@ function Led5mm3D({
       </mesh>
 
       {/* Flanged 5mm LED rim */}
-      <mesh position={[0, 0.48, 0]} castShadow raycast={NO_RAYCAST}>
-        <cylinderGeometry args={[0.27, 0.27, 0.09, 20]} />
-        <meshStandardMaterial color={spec.hex} transparent opacity={0.78} roughness={0.22} />
+      <mesh position={[0, 0.48, 0]} raycast={NO_RAYCAST}>
+        <cylinderGeometry args={[0.265, 0.265, 0.085, 20]} />
+        <meshPhysicalMaterial
+          ref={rimMatRef}
+          color={offColor}
+          emissive={spec.hex}
+          emissiveIntensity={0}
+          transparent
+          opacity={0.86}
+          roughness={0.14}
+          clearcoat={1.0}
+          toneMapped={false}
+        />
       </mesh>
 
-      {/* Main 5mm Cylindrical Epoxy Body (clickable hitbox!) */}
+      {/* Main 5mm Cylindrical Epoxy Body (clickable hitbox! No castShadow so lens stays crystal-clear) */}
       <mesh
         position={[0, 0.72, 0]}
-        castShadow
         onPointerOver={(e) => {
           e.stopPropagation();
           document.body.style.cursor = 'pointer';
@@ -212,42 +241,52 @@ function Led5mm3D({
           onSelectPart(part);
         }}
       >
-        <cylinderGeometry args={[0.235, 0.235, 0.44, 20]} />
-        <meshStandardMaterial
+        <cylinderGeometry args={[0.23, 0.23, 0.44, 20]} />
+        <meshPhysicalMaterial
           ref={lensMatRef}
-          color={spec.hex}
+          color={offColor}
           emissive={spec.hex}
           emissiveIntensity={0}
           transparent
-          opacity={0.86}
-          roughness={0.14}
+          opacity={0.8}
+          roughness={0.08}
+          clearcoat={1.0}
+          clearcoatRoughness={0.06}
           toneMapped={false}
         />
       </mesh>
 
       {/* Domed 5mm Top Lens */}
       <mesh position={[0, 0.94, 0]} raycast={NO_RAYCAST}>
-        <sphereGeometry args={[0.235, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial
+        <sphereGeometry args={[0.23, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshPhysicalMaterial
           ref={domeMatRef}
-          color={spec.hex}
+          color={offColor}
           emissive={spec.hex}
           emissiveIntensity={0}
           transparent
-          opacity={0.88}
-          roughness={0.12}
+          opacity={0.82}
+          roughness={0.06}
+          clearcoat={1.0}
+          clearcoatRoughness={0.05}
           toneMapped={false}
         />
       </mesh>
 
-      {/* Internal metallic LED anvil visible inside epoxy */}
-      <mesh position={[0.04, 0.68, 0]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.07, 0.24, 0.05]} />
-        <meshStandardMaterial color="#C8D0D8" metalness={0.9} roughness={0.25} />
+      {/* Internal metallic LED anvil/reflector cup visible inside clear epoxy */}
+      <mesh position={[0.04, 0.66, 0]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.065, 0.22, 0.045]} />
+        <meshStandardMaterial color="#D8E0E8" metalness={0.94} roughness={0.18} />
       </mesh>
 
-      {/* Optical Bloom Halo Sprite */}
-      <sprite ref={haloRef} position={[0, 0.85, 0]} visible={false} raycast={NO_RAYCAST}>
+      {/* White-Hot Inner Semiconductor Die Core (lights up razor-sharp inside the lens when ON!) */}
+      <mesh ref={dieCoreRef} position={[0, 0.78, 0]} visible={false} raycast={NO_RAYCAST}>
+        <sphereGeometry args={[0.105, 12, 10]} />
+        <meshBasicMaterial color="#FFFFFF" toneMapped={false} />
+      </mesh>
+
+      {/* Tight Pinpoint Optical Corona Sprite */}
+      <sprite ref={haloRef} position={[0, 0.84, 0]} visible={false} raycast={NO_RAYCAST}>
         <spriteMaterial
           map={glowTex}
           color={spec.hex}

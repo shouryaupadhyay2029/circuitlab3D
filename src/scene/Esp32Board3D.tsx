@@ -330,7 +330,7 @@ const GoldMeanderAntenna3D = memo(function GoldMeanderAntenna3D({ x, z, width = 
 
 /** Instanced sockets now rendered inside DetailedHeaderStrip3D */
 
-/** Ref-driven 60fps SMD LED with Ceramic Carrier */
+/** Ref-driven 60fps Crisp SMD 0603 LED with Ceramic Carrier & Pinpoint Die */
 function EspSmdLed({
   x,
   z,
@@ -349,42 +349,49 @@ function EspSmdLed({
   scale?: number;
 }) {
   const lensRef = useRef<THREE.MeshStandardMaterial>(null);
+  const dieCoreRef = useRef<THREE.Mesh>(null);
   const spriteRef = useRef<THREE.Sprite>(null);
   const litColor = useMemo(() => new THREE.Color(colorHex), [colorHex]);
-  const offColor = useMemo(() => new THREE.Color('#3B424A'), []);
+  const offColor = useMemo(() => new THREE.Color(colorHex).multiplyScalar(0.18), [colorHex]);
 
   useFrame(() => {
     const val = Math.max(0, Math.min(1, liveLedsRef.current[ledKey]));
+    const isOn = val > 0.04;
     if (lensRef.current) {
-      lensRef.current.color.copy(val > 0.04 ? litColor : offColor);
-      lensRef.current.emissiveIntensity = val * (scale > 1.3 ? 6.5 : 4.8);
+      lensRef.current.color.copy(isOn ? litColor : offColor);
+      lensRef.current.emissiveIntensity = val * (scale > 1.3 ? 2.6 : 1.9);
     }
+    if (dieCoreRef.current) dieCoreRef.current.visible = isOn;
     if (spriteRef.current) {
       spriteRef.current.visible = val > 0.03;
-      const s = (0.32 + val * 0.42) * scale;
+      const s = (0.2 + val * 0.18) * scale;
       spriteRef.current.scale.set(s, s, 1);
-      (spriteRef.current.material as THREE.SpriteMaterial).opacity = Math.min(0.9, val * 0.8);
+      (spriteRef.current.material as THREE.SpriteMaterial).opacity = Math.min(0.72, val * 0.65);
     }
   });
 
   return (
     <group position={[x, 0.04, z]}>
       <mesh position={[0, -0.01, 0]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.18 * scale, 0.035 * scale, 0.12 * scale]} />
-        <meshStandardMaterial color="#E2E8F0" roughness={0.38} />
+        <boxGeometry args={[0.18 * scale, 0.034 * scale, 0.115 * scale]} />
+        <meshStandardMaterial color="#E5E9F0" roughness={0.35} />
       </mesh>
-      <mesh raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.12 * scale, 0.075 * scale, 0.1 * scale]} />
+      <mesh position={[0, 0.018 * scale, 0]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.115 * scale, 0.046 * scale, 0.092 * scale]} />
         <meshStandardMaterial
           ref={lensRef}
-          color={colorHex}
+          color={offColor}
           emissive={colorHex}
           emissiveIntensity={0}
-          roughness={0.2}
+          roughness={0.14}
           toneMapped={false}
         />
       </mesh>
-      <sprite ref={spriteRef} position={[0, 0.11 * scale, 0]} visible={false} raycast={NO_RAYCAST}>
+      <mesh ref={dieCoreRef} position={[0, 0.044 * scale, 0]} visible={false} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.046 * scale, 0.008 * scale, 0.036 * scale]} />
+        <meshBasicMaterial color="#FFFFFF" toneMapped={false} />
+      </mesh>
+      <sprite ref={spriteRef} position={[0, 0.065 * scale, 0]} visible={false} raycast={NO_RAYCAST}>
         <spriteMaterial
           map={glowTex}
           color={colorHex}
@@ -428,15 +435,15 @@ function EspRgbNeoPixel3D({
     if (matRef.current) {
       matRef.current.color.copy(tmpColor);
       matRef.current.emissive.copy(tmpColor);
-      matRef.current.emissiveIntensity = mag * 5.2;
+      matRef.current.emissiveIntensity = mag * 2.1;
     }
     if (spriteRef.current) {
       spriteRef.current.visible = mag > 0.03;
-      const s = 0.42 + mag * 0.52;
+      const s = 0.24 + mag * 0.22;
       spriteRef.current.scale.set(s, s, 1);
       const sm = spriteRef.current.material as THREE.SpriteMaterial;
       sm.color.copy(tmpColor);
-      sm.opacity = mag * 0.85;
+      sm.opacity = mag * 0.66;
     }
   });
 

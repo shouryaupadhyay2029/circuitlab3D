@@ -187,6 +187,32 @@ export const Breadboard3D = memo(function Breadboard3D({
     return BREADBOARD_HOLES.filter((h) => h.netId === hoveredHole.netId);
   }, [hoveredHole]);
 
+  // Single lightweight highlight bar spanning the entire hovered electrically connected bus (5-hole strip or full rail)
+  const hoveredBusBar = useMemo(() => {
+    if (!hoveredHole || connectedBusHoles.length < 2) return null;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const h of connectedBusHoles) {
+      if (h.localPos[0] < minX) minX = h.localPos[0];
+      if (h.localPos[0] > maxX) maxX = h.localPos[0];
+      if (h.localPos[2] < minZ) minZ = h.localPos[2];
+      if (h.localPos[2] > maxZ) maxZ = h.localPos[2];
+    }
+    const isRail = hoveredHole.row.startsWith('top') || hoveredHole.row.startsWith('bot');
+    const pad = isRail ? 0.14 : 0.11;
+    const isPlus = hoveredHole.row.endsWith('+');
+    const isMinus = hoveredHole.row.endsWith('-');
+    return {
+      cx: (minX + maxX) / 2,
+      cz: (minZ + maxZ) / 2,
+      w: Math.max(0.2, maxX - minX + pad * 2),
+      d: Math.max(0.2, maxZ - minZ + pad * 2),
+      color: isPlus ? '#EF4444' : isMinus ? '#3B82F6' : '#22E57A',
+    };
+  }, [hoveredHole, connectedBusHoles]);
+
   const interactive = wireMode || placeMode !== 'none';
 
   return (
@@ -268,6 +294,24 @@ export const Breadboard3D = memo(function Breadboard3D({
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
+      {/* Single-mesh crisp luminous strip bar highlighting the exact connected column or power rail */}
+      {hoveredBusBar && (
+        <mesh
+          position={[hoveredBusBar.cx, BB_TOP_Y + 0.011, hoveredBusBar.cz]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          raycast={NO_RAYCAST}
+        >
+          <planeGeometry args={[hoveredBusBar.w, hoveredBusBar.d]} />
+          <meshBasicMaterial
+            color={hoveredBusBar.color}
+            transparent
+            opacity={0.26}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      )}
+
       {/* Highlight all electrically connected holes in the hovered bus strip! */}
       {connectedBusHoles.map((h) => {
         const isPrimary = hoveredHole?.id === h.id;
@@ -278,17 +322,17 @@ export const Breadboard3D = memo(function Breadboard3D({
             rotation={[-Math.PI / 2, 0, 0]}
             raycast={NO_RAYCAST}
           >
-            <ringGeometry args={[isPrimary ? 0.068 : 0.052, isPrimary ? 0.115 : 0.085, 16]} />
+            <ringGeometry args={[isPrimary ? 0.068 : 0.048, isPrimary ? 0.12 : 0.082, 16]} />
             <meshBasicMaterial
               color={
                 isPrimary
                   ? placeMode !== 'none'
                     ? '#E85D2A'
                     : '#22E57A'
-                  : '#38BDF8'
+                  : hoveredBusBar?.color ?? '#38BDF8'
               }
               transparent
-              opacity={isPrimary ? 0.95 : 0.55}
+              opacity={isPrimary ? 0.98 : 0.62}
               side={THREE.DoubleSide}
               toneMapped={false}
             />

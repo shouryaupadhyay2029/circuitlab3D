@@ -443,7 +443,7 @@ function UnoR4LedMatrix3D({
 
 /** Instanced sockets now rendered inside DetailedHeaderStrip3D */
 
-/** Ref-driven 60fps SMD LED with metallic solder pads */
+/** Ref-driven 60fps Crisp SMD 0603 LED with metallic solder pads & pinpoint die */
 function VariantSmdLed({
   x,
   z,
@@ -460,43 +460,55 @@ function VariantSmdLed({
   glowTex: THREE.CanvasTexture;
 }) {
   const lensRef = useRef<THREE.MeshStandardMaterial>(null);
+  const dieCoreRef = useRef<THREE.Mesh>(null);
   const spriteRef = useRef<THREE.Sprite>(null);
   const litColor = useMemo(() => new THREE.Color(colorHex), [colorHex]);
-  const offColor = useMemo(() => new THREE.Color('#474E56'), []);
+  const offColor = useMemo(() => new THREE.Color(colorHex).multiplyScalar(0.18), [colorHex]);
 
   useFrame(() => {
     const val = Math.max(0, Math.min(1, liveLedsRef.current[ledKey]));
+    const isOn = val > 0.04;
     if (lensRef.current) {
-      lensRef.current.color.copy(val > 0.04 ? litColor : offColor);
-      lensRef.current.emissiveIntensity = val * 4.8;
+      lensRef.current.color.copy(isOn ? litColor : offColor);
+      lensRef.current.emissiveIntensity = val * 1.9;
     }
+    if (dieCoreRef.current) dieCoreRef.current.visible = isOn;
     if (spriteRef.current) {
       spriteRef.current.visible = val > 0.03;
-      const s = 0.32 + val * 0.36;
+      const s = 0.2 + val * 0.16;
       spriteRef.current.scale.set(s, s, 1);
-      (spriteRef.current.material as THREE.SpriteMaterial).opacity = val * 0.72;
+      (spriteRef.current.material as THREE.SpriteMaterial).opacity = val * 0.62;
     }
   });
 
   return (
     <group position={[x, 0.04, z]}>
-      {/* White SMD 0603 LED Carrier Base */}
       <mesh position={[0, -0.012, 0]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.19, 0.036, 0.12]} />
-        <meshStandardMaterial color="#E2E8F0" roughness={0.4} />
+        <boxGeometry args={[0.19, 0.034, 0.115]} />
+        <meshStandardMaterial color="#E5E9F0" roughness={0.35} />
       </mesh>
-      <mesh raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.125, 0.068, 0.095]} />
+      {[-0.088, 0.088].map((sx) => (
+        <mesh key={sx} position={[sx, -0.008, 0]} raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.03, 0.038, 0.118]} />
+          <meshStandardMaterial color="#DCE3EA" metalness={0.94} roughness={0.18} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.018, 0]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.118, 0.046, 0.092]} />
         <meshStandardMaterial
           ref={lensRef}
-          color={colorHex}
+          color={offColor}
           emissive={colorHex}
           emissiveIntensity={0}
-          roughness={0.2}
+          roughness={0.14}
           toneMapped={false}
         />
       </mesh>
-      <sprite ref={spriteRef} position={[0, 0.1, 0]} visible={false} raycast={NO_RAYCAST}>
+      <mesh ref={dieCoreRef} position={[0, 0.044, 0]} visible={false} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.046, 0.008, 0.036]} />
+        <meshBasicMaterial color="#FFFFFF" toneMapped={false} />
+      </mesh>
+      <sprite ref={spriteRef} position={[0, 0.06, 0]} visible={false} raycast={NO_RAYCAST}>
         <spriteMaterial
           map={glowTex}
           color={colorHex}

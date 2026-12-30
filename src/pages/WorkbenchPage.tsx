@@ -21,6 +21,7 @@ import {
   StepForward,
   Sun,
   Trash2,
+  Undo2,
   Volume2,
   VolumeX,
   X,
@@ -205,6 +206,132 @@ function findFreeBreadboardColumn(parts: BreadboardPart[], span = 2, strip: 'top
   return 10;
 }
 
+const SIGNAL_WIRE_COLORS = ['#22C55E', '#38BDF8', '#FACC15', '#EC4899'];
+
+/** Picks an intuitive wire color automatically based on power/ground/signal endpoint */
+function suggestWireColor(endpointId: string, wireCount: number): string {
+  const id = endpointId.toUpperCase();
+  if (
+    id === '5V' ||
+    id === '3V3' ||
+    id === 'VIN' ||
+    id === 'IOREF' ||
+    id.includes('TOP+') ||
+    id.includes('BOT+')
+  ) {
+    return '#E85D2A'; // Power red-orange
+  }
+  if (id.startsWith('GND') || id.includes('TOP-') || id.includes('BOT-')) {
+    return '#475569'; // Ground charcoal
+  }
+  return SIGNAL_WIRE_COLORS[wireCount % SIGNAL_WIRE_COLORS.length];
+}
+
+/** Returns human-readable labels for any placed component legs sharing this breadboard net */
+function describePartsOnBreadboardNet(netId: string, parts: BreadboardPart[]): string[] {
+  const labels: string[] = [];
+  const matchHole = (holeId: string) => BREADBOARD_HOLE_MAP.get(holeId)?.netId === netId;
+
+  for (const p of parts) {
+    if (p.kind === 'led') {
+      const name = `${p.color.toUpperCase()} LED`;
+      if (matchHole(p.anodeHoleId)) labels.push(`${name} (+ Anode)`);
+      if (matchHole(p.cathodeHoleId)) labels.push(`${name} (- Cathode)`);
+    } else if (p.kind === 'resistor') {
+      const name = `${formatOhms(p.ohms)} Resistor`;
+      if (matchHole(p.holeAId)) labels.push(`${name} (Top)`);
+      if (matchHole(p.holeBId)) labels.push(`${name} (Bottom)`);
+    } else if (p.kind === 'ldr') {
+      if (matchHole(p.holeAId)) labels.push('LDR (Leg 1)');
+      if (matchHole(p.holeBId)) labels.push('LDR (Leg 2)');
+    } else if (p.kind === 'buzzer') {
+      if (matchHole(p.holePosId)) labels.push('Buzzer (+ Signal)');
+      if (matchHole(p.holeNegId)) labels.push('Buzzer (- GND)');
+    } else if (p.kind === 'button') {
+      if (netId === `NET_BB:T_${p.col}` || netId === `NET_BB:B_${p.col}`) labels.push('Button (Left)');
+      if (netId === `NET_BB:T_${p.col + 2}` || netId === `NET_BB:B_${p.col + 2}`) labels.push('Button (Right)');
+    } else if (p.kind === 'potentiometer') {
+      if (netId === `NET_BB:T_${p.col}`) labels.push('Pot (VCC)');
+      else if (netId === `NET_BB:T_${p.col + 1}`) labels.push('Pot (Wiper OUT)');
+      else if (netId === `NET_BB:T_${p.col + 2}`) labels.push('Pot (GND)');
+    } else if (p.kind === 'pir') {
+      if (netId === `NET_BB:T_${p.col}`) labels.push('PIR (VCC)');
+      else if (netId === `NET_BB:T_${p.col + 1}`) labels.push('PIR (OUT)');
+      else if (netId === `NET_BB:T_${p.col + 2}`) labels.push('PIR (GND)');
+    } else if (p.kind === 'ultrasonic') {
+      const names = ['VCC', 'TRIG', 'ECHO', 'GND'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`HC-SR04 (${n})`);
+      });
+    } else if (p.kind === 'dht22') {
+      const names = ['VCC', 'DATA', 'NC', 'GND'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`DHT22 (${n})`);
+      });
+    } else if (p.kind === 'mq2') {
+      const names = ['VCC', 'GND', 'DO', 'AO'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`MQ-2 (${n})`);
+      });
+    } else if (p.kind === 'mpu6050') {
+      const names = ['VCC', 'GND', 'SCL', 'SDA'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`MPU6050 (${n})`);
+      });
+    } else if (p.kind === 'soil') {
+      const names = ['VCC', 'GND', 'AOUT'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`Soil (${n})`);
+      });
+    } else if (p.kind === 'sound') {
+      const names = ['AO', 'GND', 'VCC', 'DO'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`KY-037 (${n})`);
+      });
+    } else if (p.kind === 'ir') {
+      const names = ['VCC', 'GND', 'DO', 'AO'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`TCRT5000 (${n})`);
+      });
+    } else if (p.kind === 'bmp280') {
+      const names = ['VCC', 'GND', 'SCL', 'SDA'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`BMP280 (${n})`);
+      });
+    } else if (p.kind === 'servo') {
+      const names = ['SIG', 'VCC', 'GND'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`SG90 Servo (${n})`);
+      });
+    } else if (p.kind === 'relay') {
+      const topNames = ['VCC', 'GND', 'IN'];
+      const botNames = ['NO', 'COM', 'NC'];
+      topNames.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`Relay (${n})`);
+      });
+      botNames.forEach((n, i) => {
+        if (netId === `NET_BB:B_${p.col + i}`) labels.push(`Relay (${n})`);
+      });
+    } else if (p.kind === 'oled') {
+      const names = ['GND', 'VCC', 'SCL', 'SDA'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`OLED (${n})`);
+      });
+    } else if (p.kind === 'sevenseg') {
+      const names = ['B0', 'B1', 'B2', 'GND'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:T_${p.col + i}`) labels.push(`7-Seg (${n})`);
+      });
+    } else if (p.kind === 'neopixel') {
+      const names = ['VCC', 'DIN', 'GND'];
+      names.forEach((n, i) => {
+        if (netId === `NET_BB:B_${p.col + i}`) labels.push(`NeoPixel (${n})`);
+      });
+    }
+  }
+  return labels;
+}
+
 interface WorkbenchPageProps {
   onNavigate: (route: AppRoute) => void;
 }
@@ -233,8 +360,9 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
   const [usbConnected, setUsbConnected] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
-  // Interactive wiring & breadboard part placement tools
-  const [wireMode, setWireMode] = useState(false);
+  // Interactive wiring & breadboard part placement tools (1-click wiring ON by default!)
+  const [wireMode, setWireMode] = useState(true);
+  const [autoWireColor, setAutoWireColor] = useState(true);
   const [placeMode, setPlaceMode] = useState<PlacePartMode>('none');
   const [wireColor, setWireColor] = useState(WIRE_PALETTE[0]);
   const [newLedColor, setNewLedColor] = useState<LedColorName>('red');
@@ -429,16 +557,28 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (pendingWireId) setPendingWireId(null);
-        else {
-          setWireMode(false);
+        if (pendingWireId) {
+          setPendingWireId(null);
+        } else if (placeMode !== 'none') {
           setPlaceMode('none');
+          setWireMode(true);
+        } else {
+          setWireMode(false);
         }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+        e.preventDefault();
+        setWires((prev) => {
+          if (prev.length === 0) return prev;
+          soundFx.playWireSnap(false);
+          return prev.slice(0, -1);
+        });
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingWireId]);
+  }, [pendingWireId, placeMode]);
 
   const serialBufferRef = useRef('');
   const serialFlushTimerRef = useRef<number | null>(null);
@@ -1226,6 +1366,9 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
   const handleWireEndpoint = (endpointId: string) => {
     if (!pendingWireId) {
       soundFx.playSwitchClick();
+      if (autoWireColor) {
+        setWireColor(suggestWireColor(endpointId, wires.length));
+      }
       setPendingWireId(endpointId);
     } else if (pendingWireId === endpointId) {
       setPendingWireId(null);
@@ -1236,13 +1379,27 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
           (w.fromId === endpointId && w.toId === pendingWireId),
       );
       if (!exists) {
+        const finalColor = autoWireColor
+          ? suggestWireColor(
+              pendingWireId.toUpperCase().includes('5V') ||
+                pendingWireId.toUpperCase().includes('3V3') ||
+                pendingWireId.toUpperCase().includes('GND') ||
+                pendingWireId.includes('top+') ||
+                pendingWireId.includes('top-') ||
+                pendingWireId.includes('bot+') ||
+                pendingWireId.includes('bot-')
+                ? pendingWireId
+                : endpointId,
+              wires.length,
+            )
+          : wireColor;
         setWires((prev) => [
           ...prev,
           {
             id: `w-${Date.now()}`,
             fromId: pendingWireId,
             toId: endpointId,
-            color: wireColor,
+            color: finalColor,
           },
         ]);
         soundFx.playWireSnap(true);
@@ -1252,7 +1409,9 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
   };
 
   const handleArduinoPinClick = (pinId: string) => {
-    if (wireMode) {
+    // 1-Click Direct Wiring whenever not placing a breadboard component!
+    if (wireMode || placeMode === 'none') {
+      if (!wireMode) setWireMode(true);
       handleWireEndpoint(pinId);
       return;
     }
@@ -1271,7 +1430,9 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
   };
 
   const handleBreadboardHoleClick = (holeId: string) => {
-    if (wireMode) {
+    // 1-Click Direct Wiring whenever not actively placing a component!
+    if (placeMode === 'none') {
+      if (!wireMode) setWireMode(true);
       handleWireEndpoint(holeId);
       return;
     }
@@ -2156,6 +2317,12 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
           onDragOver={handleCanvasDragOver}
           onDragLeave={handleCanvasDragLeave}
           onDrop={handleCanvasDrop}
+          onContextMenu={(e) => {
+            if (pendingWireId) {
+              e.preventDefault();
+              setPendingWireId(null);
+            }
+          }}
         >
           <WorkbenchScene
             activeBoard={activeBoard}
@@ -2493,6 +2660,20 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
 
                   <button
                     type="button"
+                    disabled={wires.length === 0}
+                    onClick={() => {
+                      if (wires.length === 0) return;
+                      soundFx.playWireSnap(false);
+                      setWires((prev) => prev.slice(0, -1));
+                    }}
+                    className="rounded-md p-1.5 text-[#98A6B0] hover:bg-white/10 hover:text-white disabled:opacity-35"
+                    title="Undo last wire (Ctrl+Z)"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={handleClearBench}
                     className="rounded-md p-1.5 text-[#98A6B0] hover:bg-white/10 hover:text-red-400"
                     title="Clear entire ESD bench"
@@ -2503,19 +2684,54 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
 
                 {wireMode && (
                   <div className="flex items-center gap-1.5 rounded-md border border-white/12 bg-[#12161A]/90 px-2.5 py-1 font-mono-tech text-[10px] text-[#B8C6D0] backdrop-blur-md">
-                    <span>COLOR:</span>
+                    <button
+                      type="button"
+                      onClick={() => setAutoWireColor((v) => !v)}
+                      className={`rounded px-1.5 py-0.5 text-[9px] font-bold transition-colors ${
+                        autoWireColor
+                          ? 'bg-[#007D84] text-white'
+                          : 'bg-white/10 text-[#98A6B0] hover:text-white'
+                      }`}
+                      title="Auto-pick Red for 5V/3.3V, Black for GND, vivid colors for signals"
+                    >
+                      AUTO
+                    </button>
                     {WIRE_PALETTE.map((c) => (
                       <button
                         key={c}
                         type="button"
-                        onClick={() => setWireColor(c)}
+                        onClick={() => {
+                          setAutoWireColor(false);
+                          setWireColor(c);
+                        }}
                         className={`h-3.5 w-3.5 rounded-full transition-transform ${
-                          wireColor === c ? 'scale-125 ring-2 ring-white' : 'opacity-70 hover:opacity-100'
+                          !autoWireColor && wireColor === c
+                            ? 'scale-125 ring-2 ring-white'
+                            : 'opacity-75 hover:opacity-100'
                         }`}
                         style={{ backgroundColor: c }}
                       />
                     ))}
-                    <span className="ml-1 text-[#7E8D98]">ESC TO EXIT</span>
+                    <span className="ml-1 text-[#7E8D98]">CLICK ANY 2 PINS</span>
+                  </div>
+                )}
+
+                {pendingWireId && (
+                  <div className="flex items-center gap-2 rounded-md border border-[#38BDF8]/65 bg-[#0A1F2E]/95 px-2.5 py-1 font-mono-tech text-[10px] font-bold text-[#E0F2FE] shadow-xl backdrop-blur-md">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: wireColor }}
+                    />
+                    <span>
+                      FROM {pendingWireId.replace('BB:', '').toUpperCase()} → CLICK TARGET PIN
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPendingWireId(null)}
+                      className="rounded bg-white/15 px-1.5 py-0.5 text-[9px] text-white hover:bg-red-500/70"
+                    >
+                      ESC
+                    </button>
                   </div>
                 )}
 
@@ -3408,25 +3624,42 @@ export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
               )}
             </div>
           ) : hoveredBbHole ? (
-            <div className="pointer-events-none absolute bottom-14 left-3.5 z-10 rounded-lg border border-white/15 bg-[#12161A]/94 px-3 py-2 font-mono-tech text-[11px] text-[#E6EEF2] shadow-2xl backdrop-blur-md">
-              <div className="flex items-center gap-2">
-                <span className="font-display text-[12.5px] font-bold text-white">
-                  BREADBOARD · {hoveredBbHole.label}
-                </span>
-                <span className="rounded bg-[#007D84]/35 px-1.5 py-0.5 text-[9.5px] font-bold text-[#7CECF2]">
-                  {hoveredBbHole.netId.replace('NET_BB:', '')}
-                </span>
-              </div>
-              <div className="mt-0.5 text-[10px] text-[#9AA8B2]">
-                {wireMode
-                  ? pendingWireId
-                    ? `Click to connect wire ${pendingWireId.replace('BB:', '')} ↔ ${hoveredBbHole.id.replace('BB:', '')}`
-                    : 'Click to start a 3D Dupont wire from this socket'
-                  : placeMode !== 'none'
-                    ? `Click to snap ${placeMode.toUpperCase()} into this column`
-                    : 'Cyan rings show all internally connected holes in this strip'}
-              </div>
-            </div>
+            (() => {
+              const sharedParts = describePartsOnBreadboardNet(hoveredBbHole.netId, parts);
+              return (
+                <div className="pointer-events-none absolute bottom-14 left-3.5 z-10 rounded-lg border border-white/15 bg-[#12161A]/95 px-3 py-2 font-mono-tech text-[11px] text-[#E6EEF2] shadow-2xl backdrop-blur-md">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-[12.5px] font-bold text-white">
+                      {hoveredBbHole.label}
+                    </span>
+                    <span className="rounded bg-[#007D84]/35 px-1.5 py-0.5 text-[9.5px] font-bold text-[#7CECF2]">
+                      {hoveredBbHole.id.replace('BB:', '').toUpperCase()}
+                    </span>
+                  </div>
+                  {sharedParts.length > 0 ? (
+                    <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] font-bold text-[#22E57A]">
+                      <span>SHARED COLUMN:</span>
+                      <span>{sharedParts.join(' · ')}</span>
+                    </div>
+                  ) : (
+                    <div className="mt-0.5 text-[10px] text-[#8FA0AC]">
+                      {hoveredBbHole.row.endsWith('+')
+                        ? 'Red (+) Power Rail · connects whole row'
+                        : hoveredBbHole.row.endsWith('-')
+                          ? 'Blue (-) Ground Rail · connects whole row'
+                          : 'Empty 5-hole strip'}
+                    </div>
+                  )}
+                  <div className="mt-0.5 text-[9.5px] text-[#9AA8B2]">
+                    {placeMode !== 'none'
+                      ? `Click to snap ${placeMode.toUpperCase()} into this column`
+                      : pendingWireId
+                        ? `Click to connect ${pendingWireId.replace('BB:', '')} ↔ ${hoveredBbHole.id.replace('BB:', '')}`
+                        : 'Click to start a 3D jumper wire'}
+                  </div>
+                </div>
+              );
+            })()
           ) : inspectedUnoPin && inspectedUnoLive ? (
             <div className="absolute bottom-14 left-3.5 z-10 w-[285px] rounded-lg border border-white/15 bg-[#12161A]/94 p-3 font-mono-tech text-[11px] text-[#E6EEF2] shadow-2xl backdrop-blur-md">
               <div className="flex items-center justify-between">

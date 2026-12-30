@@ -408,8 +408,8 @@ function FemaleHeaderStrip({
 }
 
 /**
- * Zero-load 60fps Live SMD LED driven directly by mutable ref in useFrame!
- * Zero dynamic pointLights, zero React re-renders, ultra-crisp optical glow halo + PCB bounce sheen.
+ * Zero-load 60fps Live SMD 0603 LED driven directly by mutable ref in useFrame!
+ * Crisp white ceramic carrier + silver solder pads + sharp saturated lens + white-hot pinpoint die (zero hazy smog).
  */
 function RefDrivenSmdLed({
   xMm,
@@ -427,43 +427,61 @@ function RefDrivenSmdLed({
   glowTex: THREE.CanvasTexture;
 }) {
   const lensMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const dieCoreRef = useRef<THREE.Mesh>(null);
   const spriteRef = useRef<THREE.Sprite>(null);
-  const bounceRef = useRef<THREE.MeshBasicMaterial>(null);
   const litColor = useMemo(() => new THREE.Color(colorHex), [colorHex]);
-  const offColor = useMemo(() => new THREE.Color('#474E56'), []);
+  const offColor = useMemo(() => new THREE.Color(colorHex).multiplyScalar(0.18), [colorHex]);
 
   useFrame(() => {
     const val = Math.max(0, Math.min(1, liveLedsRef.current[ledKey]));
+    const isOn = val > 0.04;
     if (lensMatRef.current) {
-      lensMatRef.current.color.copy(val > 0.04 ? litColor : offColor);
-      lensMatRef.current.emissiveIntensity = val * 5.2;
+      lensMatRef.current.color.copy(isOn ? litColor : offColor);
+      lensMatRef.current.emissiveIntensity = val * 1.9;
+    }
+    if (dieCoreRef.current) {
+      dieCoreRef.current.visible = isOn;
     }
     if (spriteRef.current) {
       spriteRef.current.visible = val > 0.03;
-      const s = 0.42 + val * 0.48;
+      const s = 0.22 + val * 0.18;
       spriteRef.current.scale.set(s, s, 1);
-      (spriteRef.current.material as THREE.SpriteMaterial).opacity = val * 0.78;
-    }
-    if (bounceRef.current) {
-      bounceRef.current.opacity = val * 0.34;
+      (spriteRef.current.material as THREE.SpriteMaterial).opacity = val * 0.65;
     }
   });
 
   return (
-    <group position={[mmToX(xMm), 0.05, mmToZ(zMm)]}>
-      <mesh position={[0, 0.018, 0]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.14, 0.09, 0.115]} />
+    <group position={[mmToX(xMm), 0.035, mmToZ(zMm)]}>
+      {/* Crisp 0603 White Ceramic Package + Twin Silver Solder End-Caps */}
+      <mesh position={[0, 0.012, 0]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.19, 0.032, 0.115]} />
+        <meshStandardMaterial color="#E5E9F0" roughness={0.34} />
+      </mesh>
+      {[-0.088, 0.088].map((sx) => (
+        <mesh key={sx} position={[sx, 0.016, 0]} raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.032, 0.038, 0.118]} />
+          <meshStandardMaterial color="#DCE3EA" metalness={0.94} roughness={0.18} />
+        </mesh>
+      ))}
+      {/* Crisp Tinted Epoxy SMD Lens */}
+      <mesh position={[0, 0.044, 0]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.118, 0.046, 0.092]} />
         <meshStandardMaterial
           ref={lensMatRef}
-          color={colorHex}
+          color={offColor}
           emissive={colorHex}
           emissiveIntensity={0}
-          roughness={0.18}
+          roughness={0.14}
           toneMapped={false}
         />
       </mesh>
-      {/* Optical Phosphor Halo Sprite */}
-      <sprite ref={spriteRef} position={[0, 0.12, 0]} visible={false} raycast={NO_RAYCAST}>
+      {/* Razor-Sharp White-Hot Semiconductor Die Pinpoint (visible only when lit!) */}
+      <mesh ref={dieCoreRef} position={[0, 0.069, 0]} visible={false} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.048, 0.008, 0.038]} />
+        <meshBasicMaterial color="#FFFFFF" toneMapped={false} />
+      </mesh>
+      {/* Tight Pinpoint Optical Corona (zero hazy PCB smudge) */}
+      <sprite ref={spriteRef} position={[0, 0.085, 0]} visible={false} raycast={NO_RAYCAST}>
         <spriteMaterial
           map={glowTex}
           color={colorHex}
@@ -474,20 +492,6 @@ function RefDrivenSmdLed({
           toneMapped={false}
         />
       </sprite>
-      {/* Zero-cost optical bounce sheen onto PCB silkscreen */}
-      <mesh position={[0, -0.032, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
-        <planeGeometry args={[0.85, 0.85]} />
-        <meshBasicMaterial
-          ref={bounceRef}
-          map={glowTex}
-          color={colorHex}
-          transparent
-          opacity={0}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </mesh>
     </group>
   );
 }
