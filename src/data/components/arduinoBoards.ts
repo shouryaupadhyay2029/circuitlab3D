@@ -1,0 +1,587 @@
+import type { ElectronicsComponent } from './types';
+
+export const ARDUINO_BOARDS: ElectronicsComponent[] = [
+  {
+    id: 'arduino-uno-r3',
+    code: 'ARD-01',
+    family: 'arduino',
+    name: 'Arduino Uno Rev3 (ATmega328P)',
+    shortName: 'Arduino Uno R3',
+    subtitle: 'The classic 5V prototyping microcontroller board',
+    status: 'LIVE',
+    voltageLogic: '5V Logic (7–12V VIN)',
+    specsSummary: '16 MHz · 32 KB Flash · 2 KB SRAM · 14 Digital (6 PWM) · 6 Analog',
+    laymanSummary:
+      'Think of the Arduino Uno as a tiny, rugged electronic brain. You write simple C++ rules on your computer, upload them over USB, and its 20 pins read buttons/sensors and switch LEDs, motors, or relays on and off thousands of times per second.',
+    technicalOverview:
+      'Built around the 8-bit AVR ATmega328P-PU running at 16 MHz with an ATmega16U2 USB-to-Serial bridge. Features 3 hardware timers (Timer0/1/2), 10-bit SAR ADC, hardware USART0, SPI, and I²C (TWI) peripherals, plus a removable DIP-28 IC socket.',
+    highlights: ['Live in 3D Workbench', '5V tolerant GPIO', '6 Hardware PWM pins', 'Removable DIP-28 chip'],
+    keySpecs: [
+      { label: 'Microcontroller', value: 'ATmega328P (8-bit AVR)' },
+      { label: 'Clock Speed', value: '16 MHz Ceramic Resonator' },
+      { label: 'Operating / Input', value: '5V Logic · 7–12V Barrel/VIN' },
+      { label: 'Flash / SRAM / EEPROM', value: '32 KB / 2 KB / 1 KB' },
+      { label: 'Digital I/O Pins', value: '14 (6 support ~PWM)' },
+      { label: 'Analog Input Pins', value: '6 × 10-bit ADC (0–1023)' },
+      { label: 'Current per I/O Pin', value: '20 mA rec (40 mA abs max)' },
+      { label: 'Communications', value: '1× UART, 1× SPI, 1× I²C' },
+    ],
+    pins: [
+      {
+        pin: 'VIN',
+        altName: 'External Input',
+        category: 'power',
+        voltage: '7–12V DC',
+        side: 'left',
+        meaning: 'Voltage Input to the onboard 5V linear regulator.',
+        use: 'Power the Arduino from a 9V battery or 12V DC adapter without using USB.',
+        caution: 'Never exceed 12V continuously or the NCP1117 regulator will overheat.',
+      },
+      {
+        pin: '5V',
+        altName: 'Regulated Rail',
+        category: 'power',
+        voltage: '5.0V Out',
+        side: 'left',
+        meaning: 'Main regulated 5-volt supply output from USB or onboard regulator.',
+        use: 'Powers breadboard LEDs, sensors (HC-SR04, DHT22), and 5V logic ICs (up to ~400 mA via USB).',
+        caution: 'Do NOT drive high-torque motors or multiple servos directly from 5V.',
+      },
+      {
+        pin: '3.3V',
+        altName: 'Low-Volt Rail',
+        category: 'power',
+        voltage: '3.3V Out (50 mA max)',
+        side: 'left',
+        meaning: 'Secondary 3.3-volt regulated output from the LP2985 LDO.',
+        use: 'Powers low-current 3.3V sensors like MPU-6050 or OLED modules.',
+        caution: 'Max 50 mA! Cannot power an ESP8266 or Wi-Fi module.',
+      },
+      {
+        pin: 'GND',
+        altName: 'Ground (×3)',
+        category: 'ground',
+        voltage: '0V Reference',
+        side: 'left',
+        meaning: 'Zero-volt common return path for every circuit.',
+        use: 'Every external breadboard, sensor, and separate power supply MUST share a common GND wire.',
+      },
+      {
+        pin: 'RESET',
+        altName: 'Active-LOW Reset',
+        category: 'special',
+        voltage: '5V (Pull LOW to reset)',
+        side: 'left',
+        meaning: 'Restarts the ATmega328P program from line 1 when pulled to 0V.',
+        use: 'Connect an external reset button or reset the board from a shield.',
+      },
+      {
+        pin: 'IOREF',
+        altName: 'I/O Reference',
+        category: 'special',
+        voltage: '5.0V Out',
+        side: 'left',
+        meaning: 'Tells plug-in Arduino shields what logic voltage the board uses.',
+        use: 'Read by dual-voltage shields so they automatically match 5V (Uno) vs 3.3V (Due/Zero).',
+      },
+      {
+        pin: 'A0 – A3',
+        altName: 'PC0–PC3 (ADC0–3)',
+        category: 'analog',
+        voltage: '0–5V Analog / Digital',
+        side: 'left',
+        meaning: '10-bit Analog-to-Digital Converter channels (reads 0 to 1023).',
+        use: 'Read smooth voltages from potentiometers, LDR light sensors, or TMP36 thermistors. Can also work as regular digital pins D14–D17.',
+      },
+      {
+        pin: 'A4 / A5',
+        altName: 'SDA / SCL (I²C)',
+        category: 'comm',
+        voltage: '0–5V',
+        side: 'left',
+        meaning: 'Analog inputs that double as the hardware I²C two-wire bus (A4=Data, A5=Clock).',
+        use: 'Connect OLED screens, MPU-6050 gyros, RTC clocks, and multiple I²C sensors on just 2 wires.',
+      },
+      {
+        pin: 'D0 / D1',
+        altName: 'RX / TX (UART0)',
+        category: 'comm',
+        voltage: '5V Logic',
+        side: 'right',
+        meaning: 'Hardware Serial Receive (D0) and Transmit (D1) connected to the USB-Serial chip.',
+        use: 'Streams Serial.print() debug logs to PC or talks to Bluetooth (HC-05) / GPS modules.',
+        caution: 'Keep D0/D1 unplugged while uploading sketches or code upload will fail!',
+      },
+      {
+        pin: 'D2 / D3',
+        altName: 'INT0 / INT1 (~D3)',
+        category: 'digital',
+        voltage: '5V Logic',
+        side: 'right',
+        meaning: 'Digital pins with hardware External Interrupts (D3 also supports 490 Hz PWM).',
+        use: 'Read rotary encoders, instant emergency buttons, or tachometer pulses without missing ticks.',
+      },
+      {
+        pin: 'D4, D7, D8',
+        altName: 'General GPIO',
+        category: 'digital',
+        voltage: '5V Logic',
+        side: 'right',
+        meaning: 'Pure Digital Input/Output pins (HIGH = 5V, LOW = 0V).',
+        use: 'Switch LEDs, relays, stepper direction signals, or read tactile pushbuttons.',
+      },
+      {
+        pin: 'D5 / D6',
+        altName: '~PWM (Timer0)',
+        category: 'pwm',
+        voltage: '5V PWM (~980 Hz)',
+        side: 'right',
+        meaning: 'Hardware Pulse-Width Modulation outputs driven by Timer0.',
+        use: 'Dim LEDs smoothly or control DC motor speed via an H-bridge (analogWrite 0–255).',
+      },
+      {
+        pin: 'D9 / D10',
+        altName: '~PWM (Timer1) / SS',
+        category: 'pwm',
+        voltage: '5V PWM (~490 Hz)',
+        side: 'right',
+        meaning: '16-bit Timer1 PWM outputs; D10 is also SPI Chip Select (SS).',
+        use: 'Drive SG90 servo motors (Servo library uses Timer1) or high-resolution LED dimming.',
+      },
+      {
+        pin: 'D11 / D12',
+        altName: 'MOSI (~PWM) / MISO',
+        category: 'comm',
+        voltage: '5V Logic',
+        side: 'right',
+        meaning: 'High-speed SPI bus data lines (Master Out / Master In); D11 also does PWM.',
+        use: 'Talk to SD card readers, nRF24L01 radios, RFID-RC522 scanners, and TFT displays.',
+      },
+      {
+        pin: 'D13',
+        altName: 'SCK + Built-in LED',
+        category: 'digital',
+        voltage: '5V Logic',
+        side: 'right',
+        meaning: 'SPI Clock pin wired via an op-amp buffer to the onboard "L" amber LED.',
+        use: 'First blink test pin and SPI clock output.',
+      },
+      {
+        pin: 'AREF',
+        altName: 'Analog Reference',
+        category: 'special',
+        voltage: '0–5V Ref Input',
+        side: 'right',
+        meaning: 'Optional precision top-voltage reference for the 10-bit ADC.',
+        use: 'Feed an accurate 2.5V reference to double ADC resolution on small sensor signals.',
+      },
+    ],
+    wiringExample: {
+      title: 'Blink External 5mm LED on D13 with 220Ω Current Limiter',
+      connections: [
+        'Arduino D13 → Breadboard Col 7 → 220Ω Resistor → Red LED Anode (+)',
+        'Red LED Cathode (−) → Breadboard (−) Rail → Arduino GND',
+      ],
+      language: 'cpp',
+      code: `void setup() {
+  pinMode(13, OUTPUT);       // Configure PB5 as output
+  Serial.begin(9600);        // Start hardware USART0
+}
+void loop() {
+  digitalWrite(13, HIGH);    // ~12.7 mA through 220Ω + LED
+  Serial.println("LED ON");
+  delay(500);
+  digitalWrite(13, LOW);
+  delay(500);
+}`,
+    },
+    commonMistakes: [
+      'Wiring an LED straight from D13 to GND without a 220Ω–330Ω resistor draws >100 mA and can burn the ATmega328P pin.',
+      'Leaving wires plugged into D0 (RX) or D1 (TX) during USB upload causes avrdude sync errors.',
+      'Connecting a 12V motor directly to a digital pin instead of using a MOSFET/L298N driver destroys the microcontroller.',
+    ],
+    bestFor: ['First electronics projects', 'Breadboard learning', '5V sensors & relays', 'Live testing in CircuitLab 3D'],
+  },
+  {
+    id: 'arduino-nano',
+    code: 'ARD-02',
+    family: 'arduino',
+    name: 'Arduino Nano (ATmega328P)',
+    shortName: 'Arduino Nano',
+    subtitle: 'Breadboard-mountable pocket twin of the Uno',
+    status: 'GUIDE',
+    voltageLogic: '5V Logic (7–12V VIN)',
+    specsSummary: '16 MHz · 32 KB Flash · 2 KB SRAM · 14 Digital · 8 Analog (A0–A7)',
+    laymanSummary:
+      'An Arduino Uno shrunk down to the size of a stick of gum with downward pins that plug straight into a solderless breadboard—same code, same ATmega328P chip, plus two bonus analog-only inputs (A6 and A7).',
+    technicalOverview:
+      'Uses the surface-mount TQFP-32 package of the ATmega328P, exposing two additional ADC channels (A6 and A7) unavailable on the Uno DIP-28. Ideal for permanent perfboard builds, wearables, and compact robots.',
+    highlights: ['Plugs straight into breadboard', '2 extra analog inputs (A6, A7)', '100% Uno code compatible', '45 × 18 mm footprint'],
+    keySpecs: [
+      { label: 'Microcontroller', value: 'ATmega328P (TQFP-32)' },
+      { label: 'Clock / Memory', value: '16 MHz · 32 KB Flash · 2 KB SRAM' },
+      { label: 'Logic / Power', value: '5V Logic · Mini-USB or USB-C' },
+      { label: 'Analog Inputs', value: '8 × 10-bit (A6 & A7 analog-only!)' },
+      { label: 'Dimensions', value: '45 × 18 mm (30-pin DIP)' },
+    ],
+    pins: [
+      {
+        pin: 'VIN / 5V / 3V3',
+        category: 'power',
+        voltage: '7–12V / 5V / 3.3V',
+        side: 'right',
+        meaning: 'Power input and regulated output rails.',
+        use: 'Feed 7–12V into VIN for standalone battery projects, or power via USB.',
+        caution: 'Classic Nano 3.3V comes from the FT232/CH340 USB chip (~30–50 mA max).',
+      },
+      {
+        pin: 'GND (×2)',
+        category: 'ground',
+        voltage: '0V',
+        side: 'right',
+        meaning: 'Common ground reference pins on both sides of the header.',
+        use: 'Tie straight to the breadboard blue (−) rail.',
+      },
+      {
+        pin: 'D0 – D13',
+        altName: 'PWM: 3,5,6,9,10,11',
+        category: 'digital',
+        voltage: '5V Logic',
+        side: 'left',
+        meaning: 'Identical digital, interrupt (D2/D3), SPI (D10–D13), and PWM pins as Uno.',
+        use: 'Drop-in replacement for Uno sketches on a smaller breadboard.',
+      },
+      {
+        pin: 'A0 – A5',
+        altName: 'A4=SDA, A5=SCL',
+        category: 'analog',
+        voltage: '0–5V',
+        side: 'right',
+        meaning: '6 analog inputs that also function as digital I/O and I²C (A4/A5).',
+        use: 'Sensors, potentiometers, and I²C displays.',
+      },
+      {
+        pin: 'A6 / A7',
+        altName: 'ADC6 / ADC7 ONLY',
+        category: 'special',
+        voltage: '0–5V Analog IN only',
+        side: 'right',
+        meaning: 'Extra 10-bit analog input channels unique to the TQFP-32 package.',
+        use: 'Read extra potentiometers, joysticks, or battery-voltage dividers.',
+        caution: 'A6 and A7 CANNOT be used with digitalWrite() or digitalRead()—analogRead() only!',
+      },
+    ],
+    wiringExample: {
+      title: 'Straddle Breadboard Center Trench & Read Dual-Axis Joystick',
+      connections: [
+        'Insert Nano across breadboard center trench (Columns 1–15, rows c & h)',
+        'Joystick VRX → A6 · VRY → A7 · VCC → 5V · GND → GND',
+      ],
+      language: 'cpp',
+      code: `void loop() {
+  int x = analogRead(A6); // Analog-only pin works great here
+  int y = analogRead(A7);
+  Serial.println(String(x) + "," + String(y));
+  delay(50);
+}`,
+    },
+    commonMistakes: [
+      'Trying to call digitalWrite(A6, HIGH) — A6 and A7 have no digital output drivers inside the silicon.',
+      'Forgetting to select "ATmega328P (Old Bootloader)" in Arduino IDE for CH340 clone Nanos.',
+    ],
+    bestFor: ['Compact breadboard builds', 'Final soldered perfboard projects', 'Wearables & mini-bots'],
+  },
+  {
+    id: 'arduino-mega-2560',
+    code: 'ARD-03',
+    family: 'arduino',
+    name: 'Arduino Mega 2560 Rev3',
+    shortName: 'Arduino Mega 2560',
+    subtitle: 'Heavyweight 54-GPIO board for robotics, CNC & 3D printers',
+    status: 'GUIDE',
+    voltageLogic: '5V Logic (7–12V VIN)',
+    specsSummary: '16 MHz · 256 KB Flash · 8 KB SRAM · 54 Digital (15 PWM) · 16 Analog · 4 UARTs',
+    laymanSummary:
+      'When your project runs out of pins or memory on an Uno—like a 3D printer, hexapod robot, or multi-sensor control panel—the Mega gives you 4× the pins, 4× the RAM, and 4 separate hardware serial ports.',
+    technicalOverview:
+      'Powered by the ATmega2560 with 256 KB Flash, 8 KB SRAM, 4 KB EEPROM, 15 hardware PWM outputs, 6 external interrupts, and 4 independent hardware UARTs (Serial, Serial1, Serial2, Serial3).',
+    highlights: ['54 Digital I/O (15 PWM)', '16 Analog inputs', '4 Hardware Serial UARTs', '256 KB Flash · 8 KB SRAM'],
+    keySpecs: [
+      { label: 'Microcontroller', value: 'ATmega2560 (8-bit AVR)' },
+      { label: 'Flash / SRAM / EEPROM', value: '256 KB / 8 KB / 4 KB' },
+      { label: 'Digital / PWM Pins', value: '54 Digital (15 PWM: D2–D13, D44–D46)' },
+      { label: 'Analog Inputs', value: '16 × 10-bit ADC (A0–A15)' },
+      { label: 'Hardware UARTs', value: '4 (TX0/RX0 through TX3/RX3)' },
+    ],
+    pins: [
+      {
+        pin: 'VIN / 5V / 3.3V / GND',
+        altName: 'Power Header',
+        category: 'power',
+        voltage: '7–12V In · 5V / 3.3V Out',
+        side: 'left',
+        meaning: 'Main power input (VIN) and regulated 5V / 3.3V / Ground rails on the bottom-left header.',
+        use: 'Power the Mega via USB or 7–12V barrel/VIN, and tie all external sensors/motor drivers to shared GND.',
+      },
+      {
+        pin: 'D2 – D13, D44 – D46',
+        altName: '15 Hardware PWM',
+        category: 'pwm',
+        voltage: '5V PWM',
+        side: 'right',
+        meaning: '15 independent pulse-width modulation outputs across 4 timers.',
+        use: 'Control multi-joint robotic arms, RGB LED strips, and multiple DC motor channels simultaneously.',
+      },
+      {
+        pin: 'D14–D19',
+        altName: 'TX1/RX1 · TX2/RX2 · TX3/RX3',
+        category: 'comm',
+        voltage: '5V UART',
+        side: 'right',
+        meaning: 'Three extra hardware Serial ports separate from USB Serial0.',
+        use: 'Talk to GPS, GSM, Bluetooth, and Nextion displays simultaneously without buggy SoftwareSerial!',
+      },
+      {
+        pin: 'D20 / D21',
+        altName: 'SDA / SCL (I²C)',
+        category: 'comm',
+        voltage: '5V Logic (10kΩ onboard pull-ups)',
+        side: 'right',
+        meaning: 'Hardware I²C bus—note that I²C is on D20/D21, NOT A4/A5 like on Uno!',
+        use: 'Connect OLEDs, IMUs, and port expanders.',
+        caution: 'Mega has onboard 10kΩ pull-ups to 5V on D20/D21—use a level shifter for 3.3V-only I²C chips.',
+      },
+      {
+        pin: 'D50 – D53',
+        altName: 'MISO / MOSI / SCK / SS',
+        category: 'comm',
+        voltage: '5V SPI',
+        side: 'right',
+        meaning: 'Hardware SPI bus moved from D10–D13 to the double-row end header.',
+        use: 'SD cards, Ethernet shields, TFT screens, and radio transceivers.',
+      },
+      {
+        pin: 'A0 – A15',
+        altName: '16× 10-bit ADC',
+        category: 'analog',
+        voltage: '0–5V',
+        side: 'left',
+        meaning: 'Sixteen analog input channels for large sensor arrays.',
+        use: 'Line-following robot IR arrays, multi-zone thermistors, or MIDI knob controllers.',
+      },
+    ],
+    wiringExample: {
+      title: 'Talk to GPS on Serial1 While Debugging on USB Serial',
+      connections: ['GPS TX → Mega RX1 (D19)', 'GPS RX → Mega TX1 (D18)', 'GPS VCC/GND → 5V/GND'],
+      language: 'cpp',
+      code: `void setup() {
+  Serial.begin(115200);   // USB Monitor
+  Serial1.begin(9600);    // Hardware UART1 (D18/D19)
+}
+void loop() {
+  if (Serial1.available()) Serial.write(Serial1.read());
+}`,
+    },
+    commonMistakes: [
+      'Wiring I²C sensors to A4/A5 (Uno pins) instead of D20 (SDA) and D21 (SCL).',
+      'Wiring SPI modules to D11–D13 instead of D50–D53 or the 6-pin ICSP header.',
+    ],
+    bestFor: ['3D printers & CNC controllers', 'Multi-servo robotics', 'Projects needing 2–4 Serial devices'],
+  },
+  {
+    id: 'arduino-leonardo',
+    code: 'ARD-04',
+    family: 'arduino',
+    name: 'Arduino Leonardo / Pro Micro (ATmega32U4)',
+    shortName: 'Leonardo / Micro',
+    subtitle: 'Native USB HID board that acts as a keyboard, mouse, or gamepad',
+    status: 'GUIDE',
+    voltageLogic: '5V Logic',
+    specsSummary: '16 MHz · 32 KB Flash · 2.5 KB SRAM · Native USB HID · 7 PWM · 12 ADC',
+    laymanSummary:
+      'Unlike the Uno, the Leonardo talks USB directly from its main brain—meaning your computer can recognize it as a real USB keyboard, macro pad, mouse, joystick, or MIDI instrument out of the box.',
+    technicalOverview:
+      'Uses the ATmega32U4 with an integrated full-speed USB 2.0 transceiver. Exposes Serial (virtual USB CDC) separately from Serial1 (hardware UART on D0/D1), plus 12 analog channels and 7 PWM pins.',
+    highlights: ['Native USB Keyboard/Mouse/MIDI', 'Serial1 free on D0/D1', '12 Analog inputs', 'Great for macro pads'],
+    keySpecs: [
+      { label: 'Microcontroller', value: 'ATmega32U4 (Native USB)' },
+      { label: 'Flash / SRAM', value: '32 KB (4 KB bootloader) / 2.5 KB' },
+      { label: 'Digital / PWM / ADC', value: '20 Digital · 7 PWM · 12 ADC' },
+      { label: 'USB Capability', value: 'Keyboard, Mouse, Joystick, MIDI' },
+    ],
+    pins: [
+      {
+        pin: 'VIN / 5V / 3.3V / GND',
+        altName: 'Power Header',
+        category: 'power',
+        voltage: '7–12V In · 5V / 3.3V Out',
+        side: 'left',
+        meaning: 'Standard Uno-footprint power and ground header along the bottom-left edge.',
+        use: 'Supply 5V power to breadboard circuits and establish common GND reference.',
+      },
+      {
+        pin: 'D0 / D1',
+        altName: 'RX1 / TX1 (Serial1)',
+        category: 'comm',
+        voltage: '5V Logic',
+        side: 'right',
+        meaning: 'Dedicated hardware UART completely independent from USB Serial.',
+        use: 'Connect Bluetooth or MIDI devices without interfering with USB uploads!',
+      },
+      {
+        pin: 'D2 / D3',
+        altName: 'SDA / SCL (I²C)',
+        category: 'comm',
+        voltage: '5V Logic',
+        side: 'right',
+        meaning: 'Hardware I²C bus (also INT1/INT0).',
+        use: 'OLED displays and I²C sensors.',
+      },
+      {
+        pin: 'D3, 5, 6, 9, 10, 11, 13',
+        altName: '7× Hardware PWM',
+        category: 'pwm',
+        voltage: '5V PWM',
+        side: 'right',
+        meaning: 'Seven PWM outputs (including D13!).',
+        use: 'Backlit mechanical key switches and smooth LED fades.',
+      },
+      {
+        pin: 'A0–A5 & D4,6,8,9,10,12',
+        altName: '12× 10-bit ADC',
+        category: 'analog',
+        voltage: '0–5V',
+        side: 'left',
+        meaning: 'Twelve total analog inputs across dedicated A-pins and shared digital pins.',
+        use: 'Flight-sim sliders, rotary potentiometers, and expression pedals.',
+      },
+      {
+        pin: 'ICSP Header',
+        altName: 'SPI ONLY',
+        category: 'comm',
+        voltage: '5V SPI',
+        side: 'bottom',
+        meaning: 'Hardware SPI pins are ONLY exposed on the 6-pin ICSP header (not D11–D13).',
+        use: 'Connect SPI displays or SD cards via the ICSP header.',
+        caution: 'Uno SPI shields that rely on D11–D13 will not work unless routed through ICSP.',
+      },
+    ],
+    wiringExample: {
+      title: '1-Button USB Macro Shortcut Key (Ctrl+C)',
+      connections: ['Pushbutton between D4 and GND (using internal INPUT_PULLUP)'],
+      language: 'cpp',
+      code: `#include <Keyboard.h>
+void setup() {
+  pinMode(4, INPUT_PULLUP);
+  Keyboard.begin();
+}
+void loop() {
+  if (digitalRead(4) == LOW) {
+    Keyboard.press(KEY_LEFT_CTRL); Keyboard.press('c');
+    delay(80); Keyboard.releaseAll(); delay(300);
+  }
+}`,
+    },
+    commonMistakes: [
+      'Writing an infinite loop that spams Keyboard.print() without a safety switch—locks up your computer typing!',
+      'Forgetting while(!Serial); in setup() when expecting boot-time USB Serial messages.',
+    ],
+    bestFor: ['Custom USB macro pads', 'MIDI controllers', 'Sim-racing pedals & joysticks'],
+  },
+  {
+    id: 'arduino-uno-r4-wifi',
+    code: 'ARD-05',
+    family: 'arduino',
+    name: 'Arduino Uno R4 WiFi (RA4M1 + ESP32-S3)',
+    shortName: 'Arduino Uno R4',
+    subtitle: 'Modern 32-bit 48 MHz Uno with Wi-Fi, 12-bit DAC & 12×8 LED Matrix',
+    status: 'GUIDE',
+    voltageLogic: '5V Logic (6–24V VIN)',
+    specsSummary: '48 MHz Cortex-M4 · 256 KB Flash · 32 KB SRAM · 12-bit DAC · CAN Bus · Wi-Fi/BLE',
+    laymanSummary:
+      'The next-generation Uno: keeps the exact same 5V pin layout as the Uno R3 so old tutorials still work, but upgrades the brain to a fast 32-bit processor with built-in Wi-Fi, true analog audio/waveform output (DAC), and an onboard 96-LED matrix.',
+    technicalOverview:
+      'Combines a Renesas RA4M1 (Arm Cortex-M4 @ 48 MHz, 14-bit ADC, 12-bit DAC, CAN, OPAMP, RTC) with an ESP32-S3 coprocessor for Wi-Fi/BLE and a Qwiic I²C connector.',
+    highlights: ['True 12-bit DAC on A0', 'Onboard 12×8 LED Matrix', '6–24V wide VIN buck', '14-bit ADC + CAN Bus'],
+    keySpecs: [
+      { label: 'Main MCU + Radio', value: 'Renesas RA4M1 (48 MHz) + ESP32-S3' },
+      { label: 'Flash / SRAM', value: '256 KB / 32 KB (16× Uno R3 RAM)' },
+      { label: 'Input Voltage (VIN)', value: '6–24V via high-efficiency buck' },
+      { label: 'GPIO Current Limit', value: '8 mA max per pin (lower than Uno R3!)' },
+      { label: 'Special Peripherals', value: '12-bit DAC (A0), CAN, Qwiic 3.3V I²C' },
+    ],
+    pins: [
+      {
+        pin: 'VIN / 5V / 3.3V / GND',
+        altName: '6–24V Buck Power Rail',
+        category: 'power',
+        voltage: '6–24V VIN · 5V / 3.3V Out',
+        side: 'left',
+        meaning: 'Wide-input switching buck regulator accepts up to 24V on VIN without linear-regulator heat!',
+        use: 'Power directly from 12V–24V industrial or robot battery packs while sharing common GND.',
+      },
+      {
+        pin: 'A0 (DAC)',
+        altName: '12-bit True Analog Out',
+        category: 'analog',
+        voltage: '0–5V Smooth Analog',
+        side: 'left',
+        meaning: 'True Digital-to-Analog Converter generating genuine sine/audio waveforms.',
+        use: 'Synthesize audio tones, function generator signals, or smooth control voltages.',
+      },
+      {
+        pin: 'A1 – A5',
+        altName: '14-bit ADC · A4=SDA / A5=SCL',
+        category: 'analog',
+        voltage: '0–5V Analog / 5V I²C',
+        side: 'left',
+        meaning: 'Upgraded up to 14-bit ADC channels (0–16383) plus 5V I²C on A4/A5.',
+        use: 'High-precision analog sensors and legacy 5V I²C shields.',
+      },
+      {
+        pin: 'D4 / D5 (CAN)',
+        altName: 'CANRX / CANTX',
+        category: 'comm',
+        voltage: '5V Logic (needs transceiver)',
+        side: 'right',
+        meaning: 'Automotive/industrial Controller Area Network bus pins.',
+        use: 'Interface with car OBD-II networks or industrial motor controllers via an MCP2551/TJA1050.',
+      },
+      {
+        pin: 'Qwiic Connector',
+        altName: 'Wire1 (3.3V I²C)',
+        category: 'comm',
+        voltage: '3.3V ONLY',
+        side: 'bottom',
+        meaning: 'Solderless 4-pin JST-SH I²C port wired to Wire1 at 3.3V.',
+        use: 'Daisy-chain SparkFun/Adafruit Qwiic/STEMMA QT sensors without a breadboard.',
+      },
+      {
+        pin: 'D0 – D13',
+        altName: '5V GPIO (8 mA limit!)',
+        category: 'digital',
+        voltage: '5V Logic · 8 mA max',
+        side: 'right',
+        meaning: 'Same Uno R3 pin positions, but Renesas pins source/sink less current.',
+        use: 'Use 470Ω–1kΩ resistors with LEDs instead of 220Ω to stay safely under 8 mA.',
+        caution: 'Max 8 mA per pin (vs 20–40 mA on Uno R3). Use transistors for heavier loads!',
+      },
+    ],
+    wiringExample: {
+      title: 'Generate a True Analog Sine Wave on Pin A0 (DAC)',
+      connections: ['Connect oscilloscope or 1kΩ + audio amp input to A0 and GND'],
+      language: 'cpp',
+      code: `#include "analogWave.h"
+analogWave wave(DAC);
+void setup() {
+  wave.sine(440); // Pure 440 Hz musical A4 note on A0!
+}
+void loop() {}`,
+    },
+    commonMistakes: [
+      'Pulling 20 mA from a digital pin like on an old Uno R3—the RA4M1 limit is strictly 8 mA per pin.',
+      'Forgetting that the Qwiic connector uses Wire1 (3.3V) rather than Wire (A4/A5, 5V).',
+    ],
+    bestFor: ['Connected IoT dashboards', 'Audio & waveform synthesis', 'Modern 5V Uno upgrades'],
+  },
+];

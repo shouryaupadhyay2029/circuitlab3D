@@ -1,0 +1,330 @@
+/* ============================================================================
+ * ABYSSAL-INSPIRED VINTAGE ENGRAVING & INK-REVEAL SYSTEM FOR CIRCUITLAB 3D
+ * Exact Tokens: --sand (#E8E5D9), --ink (#0B2238), --aqua (#B8E0EC)
+ * ============================================================================ */
+
+:root {
+  --sand: #E8E5D9;
+  --ink: #0B2238;
+  --aqua: #B8E0EC;
+}
+
+/* Warm sand paper + 220x220 SVG feTurbulence fractalNoise (baseFrequency=.85, 3 octaves, 7% blue-grey speckle) */
+.paper-grain-bg {
+  background-color: var(--sand);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .25 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+.abyssal-hero {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  --s: 1;
+  --ox: 0px;
+  --oy: 0px;
+  --n: 1;
+  --ring: 70px;
+  --st: 1;
+}
+
+/* 1440 x 968 Design Frame Layers (.copy & .scene) */
+.abyssal-frame-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 968px;
+  transform-origin: 0 0;
+  transform: translate(var(--ox), var(--oy)) scale(var(--s));
+}
+
+.abyssal-copy {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.abyssal-scene {
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Headline: Rubik 800, sand fill, outer navy stroke, 66-shadow 3D extrusion */
+.abyssal-title {
+  margin: 0;
+  font-family: 'Rubik', sans-serif;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--sand);
+  transition: opacity 700ms cubic-bezier(0.3, 0, 0.4, 1) 300ms;
+}
+
+.abyssal-title.pre {
+  opacity: 0;
+}
+
+.abyssal-title .l1,
+.abyssal-title .l2 {
+  position: absolute;
+  display: block;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.07em var(--ink);
+  paint-order: stroke fill;
+}
+
+.abyssal-title .l1 {
+  left: 71px;
+  top: 208px;
+  font-size: 118px;
+}
+
+.abyssal-title .l2 {
+  left: 68px;
+  top: 330px;
+  font-size: 136px;
+  letter-spacing: 0.05em;
+}
+
+/* Tagline & Author (Fira Mono 500) */
+.abyssal-tag {
+  position: absolute;
+  left: 63px;
+  top: 516px;
+  margin: 0;
+  font-family: 'Fira Mono', monospace;
+  font-weight: 500;
+  font-size: 17.7px;
+  line-height: 27.1px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.abyssal-author {
+  position: absolute;
+  left: 63px;
+  top: 601px;
+  margin: 0;
+  font-family: 'Fira Mono', monospace;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 27.1px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Engraved Hardware Cut-out Objects */
+.abyssal-obj {
+  position: absolute;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.abyssal-obj img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.abyssal-obj.o-probes {
+  left: 616px;
+  top: 626px;
+  width: 248px;
+}
+
+.abyssal-obj.o-coil {
+  left: 30px;
+  top: 728px;
+  width: 234px;
+}
+
+.abyssal-obj.o-breadpod {
+  left: 294px;
+  top: 632px;
+  width: 342px;
+}
+
+.abyssal-obj.o-sensorbot {
+  left: 1094px;
+  top: 644px;
+  width: 310px;
+}
+
+.abyssal-obj.o-ledjelly {
+  left: 616px;
+  top: 68px;
+  width: 276px;
+}
+
+.abyssal-obj.o-uno {
+  left: 874px;
+  top: 112px;
+  width: 550px;
+}
+
+/* Viewport-pinned Navigation with mix-blend-mode: difference */
+.abyssal-nav {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: calc(96px * var(--n));
+  color: #F3FFFF;
+  mix-blend-mode: difference;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.abyssal-nav .logo {
+  position: absolute;
+  left: calc(47.8px * var(--n));
+  top: calc(32px * var(--n));
+  display: inline-flex;
+  align-items: center;
+  gap: calc(13px * var(--n));
+  color: inherit;
+  text-decoration: none;
+  pointer-events: auto;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.abyssal-nav .logo svg {
+  width: calc(44px * var(--n));
+  height: calc(47px * var(--n));
+  display: block;
+}
+
+.abyssal-nav .logo span {
+  font-family: 'Bebas Neue', sans-serif;
+  font-weight: 400;
+  font-size: calc(24px * var(--n));
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.abyssal-nav .links {
+  position: absolute;
+  right: calc(57.7px * var(--n));
+  top: calc(34px * var(--n));
+  display: flex;
+  align-items: center;
+  gap: calc(47px * var(--n));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  pointer-events: auto;
+}
+
+.abyssal-nav .links button {
+  background: none;
+  border: 0;
+  color: inherit;
+  font-family: 'Bebas Neue', sans-serif;
+  font-weight: 400;
+  font-size: calc(24px * var(--n));
+  letter-spacing: 0.01em;
+  line-height: 1;
+  padding: calc(4px * var(--n)) 0;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+
+.abyssal-nav .links button:hover {
+  opacity: 0.7;
+}
+
+/* Outline Cursor Ring (native arrow stays visible!) */
+.abyssal-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: var(--ring);
+  height: var(--ring);
+  margin-left: calc(var(--ring) * -0.5);
+  margin-top: calc(var(--ring) * -0.5);
+  border: 1.5px solid #FFFFFF;
+  border-radius: 50%;
+  mix-blend-mode: difference;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 250ms ease;
+  will-change: transform, opacity;
+}
+
+.abyssal-ring.visible {
+  opacity: 1;
+}
+
+/* ==================== PORTRAIT / PHONE LAYOUT (Exact Reference Match) ==================== */
+.abyssal-hero.portrait .abyssal-copy {
+  position: relative;
+  width: 100%;
+  height: auto;
+  transform: none;
+  padding-top: calc(214px * var(--st) + 12px);
+  padding-left: 22px;
+  padding-right: 22px;
+}
+
+.abyssal-hero.portrait .abyssal-title .l1,
+.abyssal-hero.portrait .abyssal-title .l2 {
+  position: static;
+  left: auto;
+  top: auto;
+}
+
+.abyssal-hero.portrait .abyssal-title .l1 {
+  font-size: min(16.6vw, 92px);
+}
+
+.abyssal-hero.portrait .abyssal-title .l2 {
+  font-size: min(22.8vw, 128px);
+  margin-top: -0.02em;
+}
+
+.abyssal-hero.portrait .abyssal-tag {
+  position: static;
+  margin-top: min(5.8vw, 26px);
+  font-size: max(12.5px, min(3.4vw, 16px));
+  line-height: 1.55;
+  white-space: normal;
+}
+
+.abyssal-hero.portrait .abyssal-tag br {
+  display: none;
+}
+
+.abyssal-hero.portrait .abyssal-author {
+  position: static;
+  margin-top: min(3.8vw, 18px);
+  font-size: max(12px, min(3.3vw, 15.5px));
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.abyssal-hero.portrait .abyssal-nav .links {
+  gap: calc(18px * var(--n));
+}
+
+@media (max-width: 560px) {
+  .abyssal-hero.portrait .abyssal-nav .links .hide-xs {
+    display: none;
+  }
+}
+
+/* Cohesive Sand & Ink Sub-Page Typography Helpers */
+.font-rubik {
+  font-family: 'Rubik', sans-serif;
+}
+.font-bebas {
+  font-family: 'Bebas Neue', sans-serif;
+}
+.font-fira {
+  font-family: 'Fira Mono', monospace;
+}
