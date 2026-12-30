@@ -180,11 +180,11 @@ export function AboutPage({ onNavigate }: AboutPageProps) {
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate('learn')}
+                onClick={() => onNavigate('components')}
                 className="inline-flex items-center gap-2 rounded-lg border-2 border-[#0B2238] px-5 py-2.5 font-bebas text-[22px] tracking-[0.04em] text-[#0B2238] transition-colors hover:bg-[#0B2238]/10"
               >
                 <BookOpen className="h-4 w-4" />
-                <span>EXPLORE 5 GUIDED LABS</span>
+                <span>EXPLORE PINOUT ATLAS</span>
               </button>
             </motion.div>
 

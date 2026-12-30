@@ -2,7 +2,6 @@ import { compileArduinoSketch } from '../src/sim/avrCompiler';
 import { ArduinoUnoRunner } from '../src/sim/arduinoRunner';
 import { createStarterCircuit, solveCircuit } from '../src/sim/circuitSolver';
 import { SKETCH_PRESETS } from '../src/sim/presets';
-import { GUIDED_LABS } from '../src/data/labs';
 import { ELECTRONICS_COMPONENTS } from '../src/data/components';
 import { EXACT_PIN_ANCHORS } from '../src/components/InteractivePinoutBoard';
 import { ESP32_BOARD_LIST } from '../src/components-sdk/boards/esp32Family';
@@ -138,17 +137,12 @@ if (shortRes.shortCircuits.length === 0) {
   throw new Error('Expected 5V-to-GND short circuit to be detected!');
 }
 
-// 7. Compile ALL 5 built-in presets & verify Guided Labs preset mapping
+// 7. Compile ALL 5 built-in presets
 for (const preset of SKETCH_PRESETS) {
   const c = compileArduinoSketch(preset.code);
   if (!c.ok) throw new Error(`Preset ${preset.id} failed to compile: ${c.error}`);
 }
-for (const lab of GUIDED_LABS) {
-  if (!SKETCH_PRESETS.some((p) => p.id === lab.presetId)) {
-    throw new Error(`Lab ${lab.id} references unknown preset ${lab.presetId}`);
-  }
-}
-console.log(`[PRESETS & LABS] All ${SKETCH_PRESETS.length} presets compiled + ${GUIDED_LABS.length} guided labs verified.`);
+console.log(`[PRESETS] All ${SKETCH_PRESETS.length} presets compiled cleanly.`);
 
 // 8. End-to-end avr8js test: Preset 05 reading the pressed 3D Breadboard Pushbutton on D2!
 const p5 = SKETCH_PRESETS.find((p) => p.id === 'serial-interactive')!;

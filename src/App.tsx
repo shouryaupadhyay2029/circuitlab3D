@@ -2,7 +2,6 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ABYSSAL_EASE, SubpageCursorRing } from './components/PageMotionChrome';
 import { SiteNavbar, type AppRoute } from './components/SiteNavbar';
-import type { GuidedLab } from './data/labs';
 import { HomePage } from './pages/HomePage';
 
 // Route-level code splitting: Home loads lightweight without downloading Three.js / R3F / avr8js!
@@ -11,9 +10,6 @@ const WorkbenchPage = lazy(() =>
 );
 const ComponentsPage = lazy(() =>
   import('./pages/ComponentsPage').then((m) => ({ default: m.ComponentsPage })),
-);
-const LearnPage = lazy(() =>
-  import('./pages/LearnPage').then((m) => ({ default: m.LearnPage })),
 );
 const AboutPage = lazy(() =>
   import('./pages/AboutPage').then((m) => ({ default: m.AboutPage })),
@@ -43,7 +39,6 @@ function RouteLoadingFallback({ dark = false }: { dark?: boolean }) {
 function readRouteFromHash(): AppRoute {
   const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
   if (
-    hash === 'learn' ||
     hash === 'perform' ||
     hash === 'components' ||
     hash === 'about' ||
@@ -58,7 +53,6 @@ export default function App() {
   const [route, setRoute] = useState<AppRoute>(() =>
     typeof window !== 'undefined' ? readRouteFromHash() : 'home',
   );
-  const [activeLab, setActiveLab] = useState<GuidedLab | null>(null);
   const [workbenchKey, setWorkbenchKey] = useState(0);
 
   useEffect(() => {
@@ -71,9 +65,7 @@ export default function App() {
   }, []);
 
   const navigate = useCallback((next: AppRoute) => {
-    // Clicking PERFORM directly opens a fresh empty ESD sandbox (Guided Labs use handleStartLab)
     if (next === 'perform') {
-      setActiveLab(null);
       setWorkbenchKey((k) => k + 1);
     }
     setRoute(next);
@@ -81,18 +73,6 @@ export default function App() {
       const targetHash = next === 'home' ? '#home' : `#${next}`;
       if (window.location.hash !== targetHash) {
         window.history.pushState(null, '', targetHash);
-      }
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
-  }, []);
-
-  const handleStartLab = useCallback((lab: GuidedLab) => {
-    setActiveLab(lab);
-    setWorkbenchKey((k) => k + 1);
-    setRoute('perform');
-    if (typeof window !== 'undefined') {
-      if (window.location.hash !== '#perform') {
-        window.history.pushState(null, '', '#perform');
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
@@ -107,12 +87,7 @@ export default function App() {
   if (route === 'perform') {
     return (
       <Suspense fallback={<RouteLoadingFallback dark />}>
-        <WorkbenchPage
-          key={workbenchKey}
-          activeLab={activeLab}
-          onDismissLab={() => setActiveLab(null)}
-          onNavigate={navigate}
-        />
+        <WorkbenchPage key={workbenchKey} onNavigate={navigate} />
       </Suspense>
     );
   }
@@ -132,20 +107,9 @@ export default function App() {
             transition={{ duration: 0.28, ease: ABYSSAL_EASE }}
           >
             {route === 'about' && <AboutPage onNavigate={navigate} />}
-            {route === 'learn' && (
-              <LearnPage
-                onStartLab={handleStartLab}
-                onOpenBlankWorkbench={() => {
-                  setActiveLab(null);
-                  setWorkbenchKey((k) => k + 1);
-                  navigate('perform');
-                }}
-              />
-            )}
             {route === 'components' && (
               <ComponentsPage
                 onOpenWorkbench={() => {
-                  setActiveLab(null);
                   setWorkbenchKey((k) => k + 1);
                   navigate('perform');
                 }}

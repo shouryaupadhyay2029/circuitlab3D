@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 
-export type AppRoute = 'home' | 'learn' | 'perform' | 'components' | 'about';
+export type AppRoute = 'home' | 'perform' | 'components' | 'about';
 
 interface SiteNavbarProps {
   activeRoute: AppRoute;
@@ -11,7 +11,6 @@ interface SiteNavbarProps {
 const NAV_ITEMS: Array<{ id: AppRoute; label: string }> = [
   { id: 'home', label: 'HOME' },
   { id: 'perform', label: 'PERFORM' },
-  { id: 'learn', label: 'LEARN' },
   { id: 'components', label: 'COMPONENTS' },
   { id: 'about', label: 'ABOUT' },
 ];

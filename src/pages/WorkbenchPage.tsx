@@ -2,11 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
-  BookOpen,
   Boxes,
   Cable,
   Camera,
-  CheckSquare,
   CircleDot,
   Cpu,
   Eye,
@@ -20,7 +18,6 @@ import {
   Play,
   Power,
   RotateCcw,
-  Square,
   StepForward,
   Sun,
   Trash2,
@@ -43,7 +40,6 @@ import {
 } from '../components-sdk/boards/arduinoFamily';
 import { BREADBOARD_HOLE_MAP } from '../components-sdk/breadboard';
 import type { CpuSnapshot } from '../components-sdk/types';
-import type { GuidedLab } from '../data/labs';
 import type { AppRoute } from '../components/SiteNavbar';
 import { ArduinoUnoRunner, type ScopeSample } from '../sim/arduinoRunner';
 import { compileArduinoSketch } from '../sim/avrCompiler';
@@ -210,37 +206,25 @@ function findFreeBreadboardColumn(parts: BreadboardPart[], span = 2, strip: 'top
 }
 
 interface WorkbenchPageProps {
-  activeLab: GuidedLab | null;
-  onDismissLab: () => void;
   onNavigate: (route: AppRoute) => void;
 }
 
-export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: WorkbenchPageProps) {
-  const isGuidedLab = Boolean(activeLab);
-  const labPreset =
-    (activeLab && SKETCH_PRESETS.find((p) => p.id === activeLab.presetId)) || null;
-  const initialCode = labPreset ? labPreset.code : BLANK_SANDBOX_SKETCH;
-  const starter = useRef(isGuidedLab ? createStarterCircuit() : { parts: [], wires: [] });
+export function WorkbenchPage({ onNavigate }: WorkbenchPageProps) {
+  const initialCode = BLANK_SANDBOX_SKETCH;
 
-  // Dynamic Bench Hardware State: Empty in PERFORM sandbox; populated in Guided Labs!
-  const [activeBoard, setActiveBoard] = useState<ArduinoBoardType | null>(
-    isGuidedLab ? 'arduino-uno-r3' : null,
-  );
-  const [hasBreadboard, setHasBreadboard] = useState<boolean>(isGuidedLab);
+  // Dynamic Bench Hardware State: Starts clean so user drags & builds freely!
+  const [activeBoard, setActiveBoard] = useState<ArduinoBoardType | null>(null);
+  const [hasBreadboard, setHasBreadboard] = useState<boolean>(false);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const [emptyPromptDismissed, setEmptyPromptDismissed] = useState<boolean>(false);
   const hasArduino = Boolean(activeBoard);
   const activeBoardMeta = activeBoard ? getBoardMeta(activeBoard) : null;
   const activeBoardPins = activeBoard ? getBoardPins(activeBoard) : [];
 
-  const [activePresetId, setActivePresetId] = useState<string>(labPreset ? labPreset.id : 'custom');
+  const [activePresetId, setActivePresetId] = useState<string>('custom');
   const [code, setCode] = useState<string>(initialCode);
-  const [activeTab, setActiveTab] = useState<ConsoleTab>(
-    activeLab ? activeLab.defaultTab : 'parts',
-  );
-  const [watchedPins, setWatchedPins] = useState<string[]>(
-    labPreset ? labPreset.watchedPins : ['D13', 'D9', 'D10', 'D11'],
-  );
+  const [activeTab, setActiveTab] = useState<ConsoleTab>('parts');
+  const [watchedPins, setWatchedPins] = useState<string[]>(['D13', 'D9', 'D10', 'D11']);
   const [serialLog, setSerialLog] = useState('');
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
@@ -248,8 +232,6 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
   const [showPinProbes, setShowPinProbes] = useState(true);
   const [usbConnected, setUsbConnected] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({});
-  const [labGuideMinimized, setLabGuideMinimized] = useState(false);
 
   // Interactive wiring & breadboard part placement tools
   const [wireMode, setWireMode] = useState(false);
@@ -260,8 +242,8 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
   const [pendingWireId, setPendingWireId] = useState<string | null>(null);
   const [hoveredWire, setHoveredWire] = useState<UniversalWire | null>(null);
 
-  const [wires, setWires] = useState<UniversalWire[]>(starter.current.wires);
-  const [parts, setParts] = useState<BreadboardPart[]>(starter.current.parts);
+  const [wires, setWires] = useState<UniversalWire[]>([]);
+  const [parts, setParts] = useState<BreadboardPart[]>([]);
 
   const [cameraPreset, setCameraPreset] = useState<CameraPresetKey>('iso');
   const [cameraTrigger, setCameraTrigger] = useState(0);
@@ -269,9 +251,7 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
   const [envState, setEnvState] = useState<LabEnvironmentState>(DEFAULT_LAB_ENVIRONMENT);
   const [envOpen, setEnvOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
-  const [projectName, setProjectName] = useState<string>(
-    isGuidedLab ? activeLab!.title : 'My CircuitLab Project',
-  );
+  const [projectName, setProjectName] = useState<string>('My CircuitLab Project');
   const [currentProjectId, setCurrentProjectId] = useState<string>(() => `proj-${Date.now()}`);
   const [savedProjects, setSavedProjects] = useState<CircuitLabProject[]>(() =>
     listSavedProjects(),
@@ -384,9 +364,7 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
 
   const [compileStatus, setCompileStatus] = useState({
     ok: true,
-    message: isGuidedLab
-      ? `Lab ${activeLab!.number} Flashed · 16 MHz`
-      : 'Ready to compile & flash to ATmega328P',
+    message: 'Ready to compile & flash to ATmega328P',
     byteCount: 0,
     hex: '',
     disassembly: [] as string[],
@@ -403,7 +381,7 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
     const initialCompile = compileArduinoSketch(initialCode);
     const flash = initialCompile.ok ? initialCompile.flash : new Uint16Array(16384);
     runnerRef.current = new ArduinoUnoRunner(flash);
-    runnerRef.current.setCircuit(starter.current.wires, starter.current.parts);
+    runnerRef.current.setCircuit([], []);
   }
   const liveLedsRef = useRef<{
     on: number;
@@ -505,16 +483,14 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
     };
   }, []);
 
-  // Attach runner listeners; start MCU automatically ONLY if a Guided Lab loaded with Arduino on bench
+  // Attach runner listeners on mount
   useEffect(() => {
     const runner = runnerRef.current!;
     const initial = compileArduinoSketch(initialCode);
     if (initial.ok) {
       setCompileStatus({
         ok: true,
-        message: activeLab
-          ? `Lab ${activeLab.number} Flashed · 16 MHz`
-          : 'Sketch compiled · Ready on Arduino Uno',
+        message: 'Sketch compiled · Ready on Arduino Uno',
         byteCount: initial.byteCount,
         hex: initial.hex,
         disassembly: initial.disassemblyPreview,
@@ -522,12 +498,7 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
     }
 
     attachRunnerCallbacks(runner);
-
-    if (isGuidedLab) {
-      runner.start();
-    } else {
-      runner.stop();
-    }
+    runner.stop();
 
     return () => {
       runner.stop();
@@ -539,7 +510,7 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
         serialFlushTimerRef.current = null;
       }
     };
-  }, [initialCode, activeLab, isGuidedLab, attachRunnerCallbacks]);
+  }, [initialCode, attachRunnerCallbacks]);
 
   const flashCompiledCode = useCallback(
     (
@@ -734,9 +705,8 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
     [currentProjectId, projectName, activeBoard, hasBreadboard, parts, wires, code, envState],
   );
 
-  // Crash-safe debounced browser Auto-Save whenever the user builds/wires/codes on a custom bench
+  // Crash-safe debounced browser Auto-Save whenever the user builds/wires/codes on the bench
   useEffect(() => {
-    if (isGuidedLab) return;
     if (!activeBoard && !hasBreadboard && parts.length === 0 && wires.length === 0) return;
     const timer = window.setTimeout(() => {
       const draft = buildCurrentProject();
@@ -744,7 +714,7 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
       setAutosaveDraft(draft);
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [isGuidedLab, activeBoard, hasBreadboard, parts, wires, code, envState, buildCurrentProject]);
+  }, [activeBoard, hasBreadboard, parts, wires, code, envState, buildCurrentProject]);
 
   const handleSaveProjectToBrowser = useCallback(
     (name: string) => {
@@ -1995,12 +1965,12 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
 
           <button
             type="button"
-            onClick={() => onNavigate('learn')}
+            onClick={() => onNavigate('components')}
             className="hw-key hidden shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#007D84] md:flex"
-            title="Browse Guided Labs"
+            title="Browse Pinout Atlas"
           >
-            <BookOpen className="h-3.5 w-3.5" />
-            <span>LABS</span>
+            <Boxes className="h-3.5 w-3.5" />
+            <span>COMPONENTS</span>
           </button>
 
           <div className="hidden h-5 w-px bg-[#14171A]/12 sm:block" />
@@ -2353,61 +2323,6 @@ export function WorkbenchPage({ activeLab, onDismissLab, onNavigate }: Workbench
                       <span className="font-semibold tracking-wider">{led.label}</span>
                     </div>
                   ))}
-                </div>
-              )}
-
-              {/* Active Guided Lab Interactive Checklist (only when launched from LEARN) */}
-              {activeLab && (
-                <div className="pointer-events-auto rounded-lg border border-[#00A5B0]/45 bg-[#12161A]/92 p-2.5 text-[#E6EEF2] shadow-2xl backdrop-blur-md">
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setLabGuideMinimized((v) => !v)}
-                      className="flex items-center gap-1.5 text-left font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#7CECF2]"
-                    >
-                      <span>LAB {activeLab.number} GUIDE</span>
-                      <span className="text-[#7E8D98]">
-                        {labGuideMinimized ? '(SHOW)' : '(HIDE)'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onDismissLab}
-                      className="text-[#7E8D98] hover:text-white"
-                      title="Close lab guide"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  {!labGuideMinimized && (
-                    <div className="mt-2 space-y-1.5">
-                      <div className="font-display text-[12px] font-bold text-white">
-                        {activeLab.title}
-                      </div>
-                      {activeLab.steps.map((step, i) => {
-                        const done = Boolean(checkedSteps[i]);
-                        return (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() =>
-                              setCheckedSteps((prev) => ({ ...prev, [i]: !prev[i] }))
-                            }
-                            className={`flex w-full items-start gap-1.5 text-left text-[11px] leading-snug transition-opacity ${
-                              done ? 'text-[#6E808C] line-through' : 'text-[#CAD6DF]'
-                            }`}
-                          >
-                            {done ? (
-                              <CheckSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#22E57A]" />
-                            ) : (
-                              <Square className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#00A5B0]" />
-                            )}
-                            <span>{step}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               )}
 

@@ -247,11 +247,11 @@ export function HomePage({ onNavigate }: HomePageProps) {
             </span>
           </button>
 
-          <button type="button" className="index-row" onClick={() => onNavigate('learn')}>
+          <button type="button" className="index-row" onClick={() => onNavigate('about')}>
             <span className="index-num">03</span>
             <span className="index-body">
-              <span className="index-head">GUIDED LABS</span>
-              <span className="index-sub">Step-by-step breadboard builds</span>
+              <span className="index-head">HOW IT WORKS</span>
+              <span className="index-sub">AVR8js silicon &amp; real nodal solver</span>
             </span>
           </button>
         </div>
@@ -292,18 +292,8 @@ export function HomePage({ onNavigate }: HomePageProps) {
             </button>
           </li>
           <li>
-            <button type="button" onClick={() => onNavigate('learn')}>
-              LEARN
-            </button>
-          </li>
-          <li className="hide-xs">
             <button type="button" onClick={() => onNavigate('components')}>
               COMPONENTS
-            </button>
-          </li>
-          <li className="hide-xs">
-            <button type="button" onClick={() => onNavigate('learn')}>
-              LABS
             </button>
           </li>
           <li className="hide-xs">
